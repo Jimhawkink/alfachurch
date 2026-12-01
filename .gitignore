@@ -1,0 +1,10 @@
+node_modules
+.next
+.env.local
+.vercel
+alpha-church-mobile/node_modules
+alpha-church-mobile/.expo
+alpha-church-mobile/android
+alpha-church-mobile/ios
+*.apk
+*.aab
