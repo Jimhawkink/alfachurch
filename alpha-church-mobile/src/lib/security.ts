@@ -32,7 +32,7 @@ export async function saveApiBaseUrl(url: string): Promise<void> {
 
 export async function getApiBaseUrl(): Promise<string> {
   const saved = await AsyncStorage.getItem(API_BASE_KEY);
-  return saved || process.env.EXPO_PUBLIC_CHURCH_API_URL || 'https://alphachurch.vercel.app';
+  return saved || process.env.EXPO_PUBLIC_CHURCH_API_URL || 'https://alfachurch.vercel.app';
 }
 
 export async function saveSession(session: ChurchUserSession): Promise<void> {

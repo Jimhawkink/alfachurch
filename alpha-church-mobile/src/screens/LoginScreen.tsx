@@ -29,7 +29,7 @@ export default function LoginScreen() {
   const { setSession } = useChurchSession();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [serverUrl, setServerUrl] = useState('https://alphachurch.vercel.app');
+  const [serverUrl, setServerUrl] = useState('https://alfachurch.vercel.app');
   const [showServerConfig, setShowServerConfig] = useState(false);
   const [loading, setLoading] = useState(false);
 
