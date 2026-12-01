@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { BarChart3, TrendingUp, Users, CheckCircle2, Heart, Shield, ChevronDown } from 'lucide-react';
 import { fmtKES } from '@/lib/church-utils';
 
 export interface MonthlyPoint {
@@ -11,262 +12,355 @@ export interface MonthlyPoint {
   attendance: number;
 }
 
-export function StewardshipLinearChart({ data }: { data: MonthlyPoint[] }) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const w = 680;
-  const h = 230;
-  const padL = 56;
-  const padR = 18;
-  const padT = 18;
-  const padB = 30;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
+export function UltraMiddleChurchSection({
+  totalCollected,
+  totalOutstanding,
+  totalExpected,
+  collectionRate,
+  attendancePct,
+  baptizedPct,
+  pledgeRate,
+  followUpPct,
+  monthlyData,
+}: {
+  totalCollected: number;
+  totalOutstanding: number;
+  totalExpected: number;
+  collectionRate: number;
+  attendancePct: number;
+  baptizedPct: number;
+  pledgeRate: number;
+  followUpPct: number;
+  monthlyData: MonthlyPoint[];
+}) {
+  const [period, setPeriod] = useState<'6m' | '12m'>('6m');
+  const slice = period === '6m' ? monthlyData.slice(-6) : monthlyData;
+  const months = slice.length > 0 ? slice.map((m) => m.label) : ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const points = slice.length > 0 ? slice.map((m) => m.giving) : [0, 0, 0, 0, 0, totalCollected];
 
-  const maxVal = Math.max(...data.flatMap((d) => [d.giving, d.expenses]), 10000);
-  const stepX = data.length > 1 ? plotW / (data.length - 1) : plotW;
-
-  const toPt = (idx: number, val: number) => {
-    const x = padL + idx * stepX;
-    const y = padT + plotH - (val / maxVal) * plotH;
-    return { x, y };
-  };
-
-  const givingPts = data.map((d, i) => toPt(i, d.giving));
-  const expPts = data.map((d, i) => toPt(i, d.expenses));
-
-  const buildPath = (pts: { x: number; y: number }[]) =>
-    pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  const givingPath = buildPath(givingPts);
-  const expPath = buildPath(expPts);
-  const areaPath = givingPts.length
-    ? `${givingPath} L${givingPts[givingPts.length - 1].x.toFixed(1)},${padT + plotH} L${givingPts[0].x.toFixed(1)},${padT + plotH} Z`
-    : '';
-
-  const gridLevels = [0, 0.25, 0.5, 0.75, 1];
-  const active = hoverIdx !== null ? data[hoverIdx] : null;
-
-  return (
-    <div className="relative">
-      {active && (
-        <div className="mb-2 flex flex-wrap items-center gap-4 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">
-          <span className="text-amber-300 font-bold">{active.label}</span>
-          <span className="text-emerald-300">Giving: {fmtKES(active.giving)}</span>
-          <span className="text-rose-300">Expenses: {fmtKES(active.expenses)}</span>
-          <span className="text-indigo-200">Net: {fmtKES(active.net)}</span>
-        </div>
-      )}
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-56 overflow-visible">
-        <defs>
-          <linearGradient id="givingAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-
-        {/* Horizontal Gridlines */}
-        {gridLevels.map((lvl) => {
-          const y = padT + plotH - lvl * plotH;
-          const labelVal = Math.round(maxVal * lvl);
-          return (
-            <g key={lvl}>
-              <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#e2e8f0" strokeDasharray="4 4" />
-              <text x={padL - 8} y={y + 4} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
-                {labelVal >= 1000 ? `${Math.round(labelVal / 1000)}k` : labelVal}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Area & Curves */}
-        {areaPath && <path d={areaPath} fill="url(#givingAreaGrad)" />}
-        {givingPath && <path d={givingPath} fill="none" stroke="#10b981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
-        {expPath && <path d={expPath} fill="none" stroke="#f43f5e" strokeWidth="2.5" strokeDasharray="6 4" strokeLinecap="round" strokeLinejoin="round" />}
-
-        {/* Data Points & X Labels */}
-        {data.map((d, i) => {
-          const gp = givingPts[i];
-          const ep = expPts[i];
-          const isHover = hoverIdx === i;
-          return (
-            <g
-              key={d.label + i}
-              onMouseEnter={() => setHoverIdx(i)}
-              onMouseLeave={() => setHoverIdx(null)}
-              className="cursor-pointer"
-            >
-              {isHover && <line x1={gp.x} y1={padT} x2={gp.x} y2={padT + plotH} stroke="#cbd5e1" strokeWidth="1.5" />}
-              <circle cx={gp.x} cy={gp.y} r={isHover ? 6 : 3.5} fill="#10b981" stroke="#fff" strokeWidth="2" />
-              <circle cx={ep.x} cy={ep.y} r={isHover ? 5.5 : 3} fill="#f43f5e" stroke="#fff" strokeWidth="1.5" />
-              <text x={gp.x} y={h - 6} textAnchor="middle" fontSize="10" fill={isHover ? '#4f46e5' : '#64748b'} fontWeight={isHover ? '800' : '600'}>
-                {d.label}
-              </text>
-              <rect x={gp.x - stepX / 2} y={padT} width={stepX} height={plotH + 20} fill="transparent" />
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
-export interface ServicePoint {
-  date: string;
-  name: string;
-  total: number;
-  visitors: number;
-  salvations: number;
-}
-
-export function AttendanceLinearChart({ data }: { data: ServicePoint[] }) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const w = 520;
-  const h = 210;
+  const maxVal = Math.max(...points, totalCollected, 1000) * 1.25;
+  const svgW = 460;
+  const svgH = 180;
   const padL = 42;
-  const padR = 16;
-  const padT = 16;
+  const padR = 18;
+  const padT = 32;
   const padB = 28;
-  const plotW = w - padL - padR;
-  const plotH = h - padT - padB;
+  const plotW = svgW - padL - padR;
+  const plotH = svgH - padT - padB;
 
-  if (!data.length) {
-    return <div className="h-48 flex items-center justify-center text-xs text-slate-400">Log services to view attendance linear chart.</div>;
+  const coords = points.map((val, idx) => ({
+    x: padL + (idx / Math.max(1, points.length - 1)) * plotW,
+    y: padT + (1 - Math.min(1, Math.max(0, val / maxVal))) * plotH,
+    val,
+  }));
+
+  let spline = coords.length ? `M ${coords[0].x} ${coords[0].y}` : '';
+  for (let i = 0; i < coords.length - 1; i++) {
+    const p0 = coords[i === 0 ? 0 : i - 1];
+    const p1 = coords[i];
+    const p2 = coords[i + 1];
+    const p3 = coords[i + 2 < coords.length ? i + 2 : i + 1];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    spline += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
   }
+  const area = coords.length
+    ? `${spline} L ${coords[coords.length - 1].x} ${svgH - padB} L ${coords[0].x} ${svgH - padB} Z`
+    : '';
+  const activePt = coords[coords.length - 1];
 
-  const maxVal = Math.max(...data.map((d) => d.total), 50);
-  const stepX = data.length > 1 ? plotW / (data.length - 1) : plotW;
-
-  const toPt = (idx: number, val: number) => ({
-    x: padL + (data.length === 1 ? plotW / 2 : idx * stepX),
-    y: padT + plotH - (val / maxVal) * plotH,
-  });
-
-  const totPts = data.map((d, i) => toPt(i, d.total));
-  const visPts = data.map((d, i) => toPt(i, d.visitors * 5)); // scaled visibility overlay or raw
-  const rawVisPts = data.map((d, i) => toPt(i, d.visitors));
-
-  const path = (pts: { x: number; y: number }[]) =>
-    pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-  const totPath = path(totPts);
-  const area = `${totPath} L${totPts[totPts.length - 1].x.toFixed(1)},${padT + plotH} L${totPts[0].x.toFixed(1)},${padT + plotH} Z`;
-  const active = hoverIdx !== null ? data[hoverIdx] : null;
-  void visPts;
+  const radius = 52;
+  const circ = 2 * Math.PI * radius;
+  const strokeDash = (Math.min(100, Math.max(0, collectionRate)) / 100) * circ;
 
   return (
-    <div>
-      {active && (
-        <div className="mb-2 flex flex-wrap gap-3 px-3 py-1.5 rounded-xl bg-indigo-950 text-white text-xs font-semibold">
-          <span className="text-amber-300">{active.name} ({active.date})</span>
-          <span>Total: {active.total}</span>
-          <span className="text-teal-300">Visitors: {active.visitors}</span>
-          <span className="text-pink-300">Salvations: {active.salvations}</span>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+      {/* Left 7 cols: Stewardship Analytics & Spline */}
+      <div className="lg:col-span-7 bg-white/85 backdrop-blur-xl border border-white/95 rounded-[22px] p-5 shadow-[0_4px_24px_rgba(20,50,120,0.06),0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <BarChart3 size={15} />
+            </div>
+            <h2 className="text-xs font-black text-slate-800 tracking-tight">
+              Stewardship Analytics &amp; Giving Intelligence
+            </h2>
+          </div>
+
+          <div className="flex items-center bg-[#f0f5fc] p-0.5 rounded-full border border-[#e2ecf8]">
+            {[
+              { key: '6m', label: '6 Months' },
+              { key: '12m', label: '12 Months' },
+            ].map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setPeriod(t.key as any)}
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition-all ${
+                  period === t.key ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-blue-600'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
-      )}
-      <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-48 overflow-visible">
-        <defs>
-          <linearGradient id="attArea" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        {[0, 0.5, 1].map((lvl) => {
-          const y = padT + plotH - lvl * plotH;
-          return (
-            <g key={lvl}>
-              <line x1={padL} y1={y} x2={w - padR} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-              <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="10" fill="#94a3b8" fontWeight="600">
-                {Math.round(maxVal * lvl)}
-              </text>
-            </g>
-          );
-        })}
-        <path d={area} fill="url(#attArea)" />
-        <path d={totPath} fill="none" stroke="#4f46e5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <path d={path(rawVisPts)} fill="none" stroke="#f59e0b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        {data.map((d, i) => {
-          const tp = totPts[i];
-          const vp = rawVisPts[i];
-          const hover = hoverIdx === i;
-          return (
-            <g key={d.date + i} onMouseEnter={() => setHoverIdx(i)} onMouseLeave={() => setHoverIdx(null)} className="cursor-pointer">
-              <circle cx={tp.x} cy={tp.y} r={hover ? 6 : 3.5} fill="#4f46e5" stroke="#fff" strokeWidth="2" />
-              <circle cx={vp.x} cy={vp.y} r={hover ? 5 : 2.8} fill="#f59e0b" stroke="#fff" strokeWidth="1.5" />
-              <text x={tp.x} y={h - 6} textAnchor="middle" fontSize="9.5" fill="#64748b" fontWeight="600">
-                {d.date}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+          <div className="sm:col-span-5 flex flex-col items-center justify-center py-1">
+            <div className="relative w-36 h-36 flex items-center justify-center">
+              <svg className="w-36 h-36 -rotate-90" viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="churchDonutRing" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#3b82f6" />
+                    <stop offset="45%" stopColor="#8b5cf6" />
+                    <stop offset="85%" stopColor="#06b6d4" />
+                    <stop offset="100%" stopColor="#10b981" />
+                  </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r={radius} fill="none" stroke="#f1f5f9" strokeWidth="11" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r={radius}
+                  fill="none"
+                  stroke="url(#churchDonutRing)"
+                  strokeWidth="11"
+                  strokeDasharray={`${strokeDash} ${circ}`}
+                  strokeLinecap="round"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                <span className="text-[26px] font-black text-slate-800 leading-none">{collectionRate}%</span>
+                <span className="text-[10px] font-bold text-slate-400 mt-1">Pledge<br />Fulfilled</span>
+              </div>
+            </div>
+
+            <div className="w-full space-y-1.5 mt-3 pt-3 border-t border-slate-100 text-xs font-semibold">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" /> Total Giving
+                </span>
+                <span className="font-black text-slate-800 text-[11px] font-mono">{fmtKES(totalCollected)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block" /> Pending Pledges
+                </span>
+                <span className="font-black text-slate-800 text-[11px] font-mono">{fmtKES(totalOutstanding)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-slate-500 text-[11px]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Pledge Goal
+                </span>
+                <span className="font-black text-slate-800 text-[11px] font-mono">{fmtKES(totalExpected)}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="sm:col-span-7 flex flex-col justify-center">
+            <div className="relative w-full h-[190px]">
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-full overflow-visible" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="churchSplineArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.25" />
+                    <stop offset="65%" stopColor="#60a5fa" stopOpacity="0.08" />
+                    <stop offset="100%" stopColor="#93c5fd" stopOpacity="0" />
+                  </linearGradient>
+                  <linearGradient id="churchSplineStroke" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#60a5fa" />
+                    <stop offset="50%" stopColor="#3b82f6" />
+                    <stop offset="100%" stopColor="#2563eb" />
+                  </linearGradient>
+                </defs>
+                {[0, 0.33, 0.66, 1].map((lvl, idx) => {
+                  const y = padT + (1 - lvl) * plotH;
+                  const val = Math.round(maxVal * lvl);
+                  return (
+                    <g key={idx}>
+                      <line x1={padL} y1={y} x2={svgW - padR} y2={y} stroke="#f1f5f9" strokeDasharray={idx === 0 ? 'none' : '3 3'} />
+                      <text x={padL - 8} y={y + 3} textAnchor="end" className="fill-slate-400 text-[9px] font-bold font-mono">
+                        {val >= 1000 ? `${Math.round(val / 1000)}K` : val}
+                      </text>
+                    </g>
+                  );
+                })}
+                {area && <path d={area} fill="url(#churchSplineArea)" />}
+                {spline && <path d={spline} fill="none" stroke="url(#churchSplineStroke)" strokeWidth="3.2" strokeLinecap="round" />}
+                {coords.map((c, i) => {
+                  const isLast = i === coords.length - 1;
+                  return (
+                    <g key={i}>
+                      <circle cx={c.x} cy={c.y} r={isLast ? 5.5 : 3.8} fill={isLast ? '#2563eb' : '#3b82f6'} stroke="#fff" strokeWidth={2} />
+                      <text x={c.x} y={svgH - 8} textAnchor="middle" className="fill-slate-500 text-[9.5px] font-semibold">
+                        {months[i]}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {activePt && (
+                <div
+                  className="absolute pointer-events-none transform -translate-x-1/2 -translate-y-full"
+                  style={{ left: `${(activePt.x / svgW) * 100}%`, top: `${(activePt.y / svgH) * 100 - 8}%` }}
+                >
+                  <div className="bg-[#0f172a] text-white px-3 py-1.5 rounded-xl shadow-[0_8px_20px_rgba(15,23,42,0.35)] text-center relative border border-slate-700/60 whitespace-nowrap">
+                    <p className="text-[11px] font-black leading-tight font-mono">{fmtKES(activePt.val)}</p>
+                    <p className="text-[8px] font-bold text-slate-300 uppercase tracking-wider">This Month</p>
+                    <div className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-2 h-2 bg-[#0f172a] rotate-45 border-r border-b border-slate-700/60" />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right 5 cols: Sanctuary Performance Overview (4 Circular Meters) */}
+      <div className="lg:col-span-5 bg-white/85 backdrop-blur-xl border border-white/95 rounded-[22px] p-5 shadow-[0_4px_24px_rgba(20,50,120,0.06),0_1px_3px_rgba(0,0,0,0.03)] flex flex-col justify-between">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <TrendingUp size={15} />
+            </div>
+            <h2 className="text-xs font-black text-slate-800 tracking-tight">Sanctuary Performance Overview</h2>
+          </div>
+          <div className="flex items-center gap-1 bg-[#f0f5fc] px-3 py-1 rounded-full border border-[#e2ecf8] text-[10px] font-bold text-slate-700">
+            <span>This Month</span>
+            <ChevronDown size={11} className="text-slate-400" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2">
+          {[
+            { label: 'Attendance', pct: attendancePct, color: '#3b82f6', gradId: 'chM1', s: '#60a5fa', e: '#2563eb', icon: Users },
+            { label: 'Baptized', pct: baptizedPct, color: '#10b981', gradId: 'chM2', s: '#34d399', e: '#059669', icon: CheckCircle2 },
+            { label: 'Pledges', pct: pledgeRate, color: '#8b5cf6', gradId: 'chM3', s: '#a78bfa', e: '#7c3aed', icon: Heart },
+            { label: 'Follow-Up', pct: followUpPct, color: '#f59e0b', gradId: 'chM4', s: '#fbbf24', e: '#d97706', icon: Shield },
+          ].map((m, i) => {
+            const Icon = m.icon;
+            const mr = 32;
+            const mc = 2 * Math.PI * mr;
+            const md = (Math.min(100, Math.max(0, m.pct)) / 100) * mc;
+            return (
+              <div key={i} className="flex flex-col items-center text-center">
+                <div className="relative w-20 h-20 flex items-center justify-center mb-2">
+                  <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+                    <defs>
+                      <linearGradient id={m.gradId} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor={m.s} />
+                        <stop offset="100%" stopColor={m.e} />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="40" cy="40" r={mr} fill="none" stroke="#f1f5f9" strokeWidth="6" />
+                    <circle cx="40" cy="40" r={mr} fill="none" stroke={`url(#${m.gradId})`} strokeWidth="6" strokeDasharray={`${md} ${mc}`} strokeLinecap="round" />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-sm font-black text-slate-800">{m.pct}%</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 text-[10px] font-bold text-slate-600">
+                  <Icon size={11} style={{ color: m.color }} />
+                  <span>{m.label}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-2 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-medium">
+          <span className="flex items-center gap-1 text-emerald-600 font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Kingdom Growth On Track
+          </span>
+          <span className="font-semibold text-slate-500">Target: 85%+</span>
+        </div>
+      </div>
     </div>
   );
 }
 
-const DONUT_COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#ef4444'];
+export function GivingVsExpensesBarChart({ data }: { data: MonthlyPoint[] }) {
+  const maxVal = Math.max(...data.flatMap((d) => [d.giving, d.expenses]), 10000);
+  return (
+    <div className="h-[210px] flex items-end gap-2 pt-4">
+      {data.map((m, idx) => (
+        <div key={m.label + idx} className="flex-1 flex flex-col items-center h-full justify-end gap-1.5 group">
+          <div className="w-full flex items-end justify-center gap-1 h-[170px]">
+            <div
+              className="w-2.5 sm:w-3.5 rounded-t bg-blue-500 group-hover:bg-blue-600 transition-all"
+              style={{ height: `${Math.max(4, (m.giving / maxVal) * 100)}%` }}
+              title={`${m.label} Giving: ${fmtKES(m.giving)}`}
+            />
+            <div
+              className="w-2.5 sm:w-3.5 rounded-t bg-rose-400 group-hover:bg-rose-500 transition-all"
+              style={{ height: `${Math.max(3, (m.expenses / maxVal) * 100)}%` }}
+              title={`${m.label} Expenses: ${fmtKES(m.expenses)}`}
+            />
+          </div>
+          <span className="text-[10px] font-semibold text-slate-500">{m.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
-export function PremiumDonutChart({
+const DONUT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4'];
+
+export function GivingDonutWidget({
   segments,
-  centerLabel,
-  centerValue,
+  totalLabel,
 }: {
   segments: { label: string; value: number }[];
-  centerLabel: string;
-  centerValue: string;
+  totalLabel: string;
 }) {
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  const r = 56;
+  const r = 46;
   const c = 2 * Math.PI * r;
   let offset = 0;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-5">
-      <div className="relative w-36 h-36 flex-shrink-0">
-        <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
-          <circle cx="70" cy="70" r={r} fill="none" stroke="#f1f5f9" strokeWidth="18" />
-          {segments.map((seg, i) => {
-            const pct = seg.value / total;
-            const dash = pct * c;
-            const el = (
+    <div className="flex items-center gap-4">
+      <div className="relative w-28 h-28 flex-shrink-0">
+        <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+          <circle cx="60" cy="60" r={r} fill="none" stroke="#f1f5f9" strokeWidth="14" />
+          {segments.slice(0, 5).map((seg, i) => {
+            const dash = (seg.value / total) * c;
+            const node = (
               <circle
                 key={seg.label}
-                cx="70"
-                cy="70"
+                cx="60"
+                cy="60"
                 r={r}
                 fill="none"
                 stroke={DONUT_COLORS[i % DONUT_COLORS.length]}
-                strokeWidth="18"
+                strokeWidth="14"
                 strokeDasharray={`${dash} ${c - dash}`}
                 strokeDashoffset={-offset}
               />
             );
             offset += dash;
-            return el;
+            return node;
           })}
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-          <span className="text-[10px] font-bold uppercase text-slate-400">{centerLabel}</span>
-          <span className="text-xs font-black text-slate-900 leading-tight mt-0.5">{centerValue}</span>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
+          <span className="text-[9px] font-bold text-slate-400 uppercase">Total</span>
+          <span className="text-[10px] font-black text-slate-800">{totalLabel}</span>
         </div>
       </div>
-      <div className="flex-1 w-full space-y-2">
-        {segments.slice(0, 6).map((seg, i) => {
-          const pct = Math.round((seg.value / total) * 100);
-          return (
-            <div key={seg.label} className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-2 font-semibold text-slate-700 truncate">
-                <span
-                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
-                />
-                {seg.label}
-              </span>
-              <span className="font-bold text-slate-900 whitespace-nowrap">
-                {fmtKES(seg.value)} <span className="text-slate-400 font-medium">({pct}%)</span>
-              </span>
-            </div>
-          );
-        })}
+      <div className="flex-1 space-y-1.5">
+        {segments.slice(0, 4).map((seg, i) => (
+          <div key={seg.label} className="flex items-center justify-between text-[11px]">
+            <span className="flex items-center gap-1.5 text-slate-600 font-semibold truncate">
+              <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }} />
+              {seg.label}
+            </span>
+            <span className="font-bold text-slate-800">{Math.round((seg.value / total) * 100)}%</span>
+          </div>
+        ))}
       </div>
     </div>
   );
