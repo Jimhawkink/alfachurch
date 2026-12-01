@@ -657,7 +657,7 @@ INSERT INTO public.users_Church (username, password_hash, full_name, role, user_
 VALUES
   ('pastor', '$2b$12$pF5kvKLUqdSByNjGEvplT.rTXQX8fCYzXcbtChvDr.gjz9ix1nNni', 'Rev. Dr. Samuel Kamau', 'super_admin', 'pastor', 'pastor@alphagracechurch.org', '+254712345678'),
   ('treasurer', '$2b$12$dkWdQZMuKl7/L25PLkoM9.N8PsVdBeL0bM.2aA/Gk/I..tE29XMnS', 'Deaconess Martha Chebet', 'treasurer', 'staff', 'treasurer@alphagracechurch.org', '+254723456789'),
-  ('secretary', '$2b$12$dkWdQZMuKl7/L25PLkoM9.N8PsVdBeL0bM.2aA/Gk/I..tE29XMnS', 'Bro. Daniel Njoroge', 'secretary', 'staff', 'secretary@alphagracechurch.org', '+254734567890')
+  ('secretary', '$2b$12$s1Pt43AnvGLd4VTmk0pPDeSVpD/AOvTgOIWhb5/fzKTfMmlL98a8W', 'Bro. Daniel Njoroge', 'secretary', 'staff', 'secretary@alphagracechurch.org', '+254734567890')
 ON CONFLICT (username) DO NOTHING;
 
 -- Sample Families & Members
