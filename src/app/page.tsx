@@ -67,9 +67,15 @@ export default function ChurchLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username.trim(), password }),
       });
-      const json = await res.json();
+      const raw = await res.text();
+      let json: any = {};
+      try {
+        json = raw ? JSON.parse(raw) : {};
+      } catch {
+        json = {};
+      }
       if (!res.ok) {
-        toast.error(json.error || 'Login failed');
+        toast.error(json.error || `Server error (${res.status}). Check Vercel env vars & Supabase _Church SQL.`);
         return;
       }
       localStorage.setItem('church_user', JSON.stringify(json.user));

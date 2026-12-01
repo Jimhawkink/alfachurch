@@ -17,6 +17,18 @@ const ROLE_ROUTES: Record<string, string[]> = {
 };
 
 // Edge-safe HMAC-SHA256 verification using Web Crypto
+async function getEdgeSecret(): Promise<string | null> {
+  const envSecret = process.env.SESSION_SECRET;
+  if (envSecret && envSecret.length >= 16) return envSecret;
+  const keyMaterial = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!keyMaterial) return null;
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(`alphachurch:${keyMaterial}`));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 async function verifyEdgeSession(token: string): Promise<any | null> {
   try {
     const dotIdx = token.lastIndexOf('.');
@@ -26,8 +38,8 @@ async function verifyEdgeSession(token: string): Promise<any | null> {
     const sigHex = token.slice(dotIdx + 1);
     if (!/^[0-9a-f]{64}$/.test(sigHex)) return null;
 
-    const secret = process.env.SESSION_SECRET;
-    if (secret && secret.length >= 16) {
+    const secret = await getEdgeSecret();
+    if (secret) {
       const enc = new TextEncoder();
       const key = await crypto.subtle.importKey(
         'raw',

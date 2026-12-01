@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { cookies } from 'next/headers';
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceSupabase } from './supabase';
 
@@ -9,14 +9,15 @@ export const SESSION_COOKIE = 'alpha_church_session';
 export const CSRF_COOKIE = 'alpha_church_csrf';
 const SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000; // 8 hours
 
-// Ephemeral fallback ONLY for local dev when SESSION_SECRET isn't set
+// Ephemeral fallback ONLY for local dev when no env secret exists
 const DEV_EPHEMERAL_SECRET = randomBytes(32).toString('hex');
 
 export function getSessionSecret(): string {
   const envSecret = process.env.SESSION_SECRET;
   if (envSecret && envSecret.length >= 16) return envSecret;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('SESSION_SECRET environment variable (min 16 chars) is required in production');
+  const keyMaterial = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (keyMaterial) {
+    return createHash('sha256').update(`alphachurch:${keyMaterial}`).digest('hex');
   }
   return DEV_EPHEMERAL_SECRET;
 }

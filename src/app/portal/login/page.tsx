@@ -21,9 +21,15 @@ export default function MemberPortalLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username.trim(), password }),
       });
-      const json = await res.json();
+      const raw = await res.text();
+      let json: any = {};
+      try {
+        json = raw ? JSON.parse(raw) : {};
+      } catch {
+        json = {};
+      }
       if (!res.ok) {
-        toast.error(json.error || 'Invalid credentials');
+        toast.error(json.error || `Server error (${res.status})`);
         return;
       }
       localStorage.setItem('church_portal_user', JSON.stringify(json.user));
