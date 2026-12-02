@@ -445,8 +445,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           sidebarCollapsed ? 'lg:ml-[68px]' : 'lg:ml-[258px]'
         } min-w-0 max-w-full [overflow-x:clip]`}
       >
-        {/* ── Floating Pearl-White Aurora Wave Navbar (EXACT APSIMS STYLE) ── */}
-        <div className="sticky top-2.5 z-[60] mx-3 sm:mx-4 lg:mx-6 mt-2.5 mb-1 no-print">
+        {/* ── Floating Pearl-White Aurora Wave Navbar (Flush top-0 backdrop prevents scroll bleed) ── */}
+        <div
+          className="sticky top-0 z-[60] pt-2.5 pb-1.5 px-3 sm:px-4 lg:px-6 no-print backdrop-blur-md"
+          style={{
+            background: 'linear-gradient(180deg, rgba(231,241,253,0.98) 0%, rgba(238,245,254,0.92) 78%, rgba(238,245,254,0) 100%)',
+          }}
+        >
           <div className="relative bg-white/95 backdrop-blur-xl rounded-[20px] border border-white shadow-[0_10px_30px_-8px_rgba(15,40,90,0.14),0_2px_6px_rgba(15,23,42,0.05)] px-3.5 sm:px-5 py-2">
             {/* Aurora Top/Left Ribbon Wave Backdrop */}
             <div className="absolute inset-0 overflow-hidden rounded-[20px] pointer-events-none select-none" aria-hidden="true">
