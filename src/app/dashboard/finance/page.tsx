@@ -757,10 +757,33 @@ export default function UltraFinancePage() {
       </div>
 
       {/* Modals */}
-      <ExpenseVoucherModal open={expenseModal.open} onClose={() => setExpenseModal({ open: false, row: null })} initialData={expenseModal.row} onSaved={() => loadAll()} />
-      <WelfareCaseModal open={welfareModal.open} onClose={() => setWelfareModal({ open: false, row: null })} initialData={welfareModal.row} onSaved={() => loadAll()} />
+      <ExpenseVoucherModal
+        open={expenseModal.open}
+        onClose={() => setExpenseModal({ open: false, row: null })}
+        initialData={expenseModal.row}
+        onSaved={() => loadAll()}
+        existingExpenses={expenses}
+        staffList={staff}
+        netSurplus={netPosition}
+        onSaveAndPrint={(savedRow) => setVoucherRow(savedRow)}
+      />
+      <WelfareCaseModal
+        open={welfareModal.open}
+        onClose={() => setWelfareModal({ open: false, row: null })}
+        initialData={welfareModal.row}
+        onSaved={() => loadAll()}
+        staffList={staff}
+      />
       <StaffDirectoryModal open={staffModal.open} onClose={() => setStaffModal({ open: false, row: null })} initialData={staffModal.row} onSaved={() => loadAll()} />
-      <RunPayrollModal open={runPayrollOpen} onClose={() => setRunPayrollOpen(false)} staffCount={staff.length} estimatedGross={estimatedMonthlyGross} onProcessed={async () => { await loadAll(); setActiveTab('payroll'); }} />
+      <RunPayrollModal
+        open={runPayrollOpen}
+        onClose={() => setRunPayrollOpen(false)}
+        staffCount={staff.length}
+        estimatedGross={estimatedMonthlyGross}
+        staffList={staff}
+        existingPayroll={payroll}
+        onProcessed={async () => { await loadAll(); setActiveTab('payroll'); }}
+      />
       <PayslipModal row={payslipRow} onClose={() => setPayslipRow(null)} />
       <VoucherPrintModal row={voucherRow} onClose={() => setVoucherRow(null)} />
     </div>
