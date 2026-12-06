@@ -542,7 +542,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                   <Menu size={19} strokeWidth={2.2} />
                 </button>
                 <div
-                  className="hidden sm:flex items-center gap-3 bg-[#f5f8fd] hover:bg-white border border-slate-200/90 rounded-full px-4 py-1.5 w-64 md:w-80 lg:w-96 cursor-pointer shadow-[inset_0_1px_2px_rgba(15,23,42,0.03),0_2px_8px_rgba(30,64,175,0.06)] transition-all duration-200 group"
+                  className="hidden sm:flex items-center gap-3 bg-[#f5f8fd] hover:bg-white border border-slate-200/90 rounded-full px-4 py-1.5 w-44 md:w-56 xl:w-80 cursor-pointer shadow-[inset_0_1px_2px_rgba(15,23,42,0.03),0_2px_8px_rgba(30,64,175,0.06)] transition-all duration-200 group"
                   onClick={() => setPaletteOpen(true)}
                   title="Search (Ctrl+K)"
                 >
@@ -559,7 +559,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               {/* Right Controls Exact Order: Tradition Pill -> Maximise -> Bell -> Settings -> Divider -> + New Action -> User Pill */}
               <div ref={navDropdownRef} className="flex items-center gap-2">
                 <div
-                  className="hidden xl:flex items-center bg-[#f1f6fd] border border-slate-200/90 rounded-full p-0.5 shadow-inner"
+                  className="hidden md:flex items-center bg-[#f1f6fd] border border-slate-200/90 rounded-full p-0.5 shadow-inner"
                   title={`Active Sanctuary Tradition: ${meta.label} (${meta.worshipDay})`}
                 >
                   {([
