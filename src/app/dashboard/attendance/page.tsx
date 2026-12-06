@@ -7,9 +7,14 @@ import {
   Download, Printer, RefreshCw, Edit3, Trash2, Cpu, ShieldCheck,
   ChevronLeft, ChevronRight, Sparkles, Radio, CheckCircle2, Copy,
 } from 'lucide-react';
-import { apiFetch, fetchTable, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
+import { apiFetch, fetchTable, insertRecord, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
 import { fmtDate } from '@/lib/church-utils';
 import { useChurchTradition } from '@/components/ChurchTraditionContext';
+import {
+  getPreviousOrCurrentSabbathDate,
+  getNextSabbathDate,
+  getWeekdayMeta,
+} from '@/lib/sabbath-calendar';
 import {
   ServiceFormModal,
   BiometricEnrollModal,
@@ -46,6 +51,8 @@ export default function UltraAttendancePage() {
   const [filterType, setFilterType] = useState('');
   const [perPage, setPerPage] = useState(10);
   const [page, setPage] = useState(1);
+  const [sabbathTargetMode, setSabbathTargetMode] = useState<'recent' | 'upcoming'>('recent');
+  const [initializingSabbath, setInitializingSabbath] = useState(false);
 
   // Modals
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
@@ -263,6 +270,88 @@ export default function UltraAttendancePage() {
   const biometricPct = attendance.length ? Math.round((biometricCheckIns / attendance.length) * 100) : 0;
   const checkedInKids = kids.filter((k) => k.checked_in).length;
 
+  const targetSabbathIso = sabbathTargetMode === 'upcoming' ? getNextSabbathDate() : getPreviousOrCurrentSabbathDate();
+
+  const SABBATH_SESSIONS = [
+    { name: 'Sabbath School Lesson Study', type: 'Sabbath School', time: '08:30', label: '08:30 AM · Sabbath School' },
+    { name: 'Sabbath Divine Service', type: 'Divine Service', time: '11:00', label: '11:00 AM · Divine Service' },
+    { name: 'Adventist Youth (AY) Afternoon', type: 'AY / Youth Program', time: '14:30', label: '02:30 PM · AY / Study' },
+  ];
+
+  const activateOrCreateSabbathSession = async (spec: { name: string; type: string; time: string }) => {
+    const existing = services.find(
+      (s) => s.service_date === targetSabbathIso && (s.service_type === spec.type || s.service_name === spec.name)
+    );
+    if (existing) {
+      setActiveServiceId(String(existing.id));
+      setActiveTab('kiosk');
+      toast.success(`Kiosk locked to ${existing.service_name} (${targetSabbathIso})`);
+      return;
+    }
+    setInitializingSabbath(true);
+    try {
+      const created = await insertRecord('services_church', {
+        worship_tradition: 'sabbath',
+        service_name: spec.name,
+        service_type: spec.type,
+        service_date: targetSabbathIso,
+        start_time: spec.time,
+        men_count: 0,
+        women_count: 0,
+        youth_count: 0,
+        children_count: 0,
+        visitors_count: 0,
+        salvations_count: 0,
+      });
+      toast.success(`Started ${spec.name} for Sabbath ${targetSabbathIso}`);
+      await loadAll();
+      if (created?.id) setActiveServiceId(String(created.id));
+      setActiveTab('kiosk');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setInitializingSabbath(false);
+    }
+  };
+
+  const initializeAllSabbathSessions = async () => {
+    setInitializingSabbath(true);
+    try {
+      let createdCount = 0;
+      for (const spec of SABBATH_SESSIONS) {
+        const exists = services.some(
+          (s) => s.service_date === targetSabbathIso && (s.service_type === spec.type || s.service_name === spec.name)
+        );
+        if (!exists) {
+          await insertRecord('services_church', {
+            worship_tradition: 'sabbath',
+            service_name: spec.name,
+            service_type: spec.type,
+            service_date: targetSabbathIso,
+            start_time: spec.time,
+            men_count: 0,
+            women_count: 0,
+            youth_count: 0,
+            children_count: 0,
+            visitors_count: 0,
+            salvations_count: 0,
+          });
+          createdCount++;
+        }
+      }
+      toast.success(
+        createdCount > 0
+          ? `Prepared ${createdCount} Sabbath sessions for ${targetSabbathIso}`
+          : `All 3 Sabbath sessions already active for ${targetSabbathIso}`
+      );
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setInitializingSabbath(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* ══════════════════════════════════════════════════
@@ -413,6 +502,94 @@ export default function UltraAttendancePage() {
           })}
         </div>
       </div>
+
+      {/* ══════════════════════════════════════════════════
+          🕯️ EXACT SABBATH SERVICE & BIOMETRIC SESSION CONTROL
+      ══════════════════════════════════════════════════ */}
+      {tradition !== 'sunday' && (
+        <div className="bg-white/90 backdrop-blur-xl border border-emerald-200/80 rounded-[22px] px-5 py-4 shadow-[0_4px_24px_rgba(5,150,105,0.07)] space-y-3 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <h2 className="text-xs font-black text-slate-900 tracking-tight">
+                  Exact Sabbath Service &amp; Attendance Sessions ({fmtDate(targetSabbathIso)} · Saturday)
+                </h2>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Lock biometric scanner or mark headcounts specifically for Sabbath School, Divine Service, or AY Study
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSabbathTargetMode('recent')}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${
+                  sabbathTargetMode === 'recent' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                Current/Last Sabbath ({getPreviousOrCurrentSabbathDate()})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSabbathTargetMode('upcoming')}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border ${
+                  sabbathTargetMode === 'upcoming' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                Next Sabbath ({getNextSabbathDate()})
+              </button>
+              <button
+                type="button"
+                disabled={initializingSabbath}
+                onClick={initializeAllSabbathSessions}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black transition disabled:opacity-50"
+              >
+                {initializingSabbath ? 'Preparing...' : '+ Start All 3 Sabbath Sessions'}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {SABBATH_SESSIONS.map((spec) => {
+              const matched = services.find(
+                (s) => s.service_date === targetSabbathIso && (s.service_type === spec.type || s.service_name === spec.name)
+              );
+              const isSelected = matched && String(matched.id) === activeServiceId;
+              const checkInCount = matched ? attendance.filter((a) => String(a.service_id) === String(matched.id)).length : 0;
+              return (
+                <button
+                  key={spec.type}
+                  type="button"
+                  disabled={initializingSabbath}
+                  onClick={() => activateOrCreateSabbathSession(spec)}
+                  className={`p-3 rounded-2xl border text-left transition flex items-center justify-between gap-2 ${
+                    isSelected
+                      ? 'border-emerald-500 bg-gradient-to-r from-emerald-50 to-teal-50 ring-1 ring-emerald-400/50 shadow-sm'
+                      : matched
+                        ? 'border-slate-200 bg-[#f8fbff] hover:border-emerald-300'
+                        : 'border-dashed border-slate-300 bg-slate-50/70 hover:bg-emerald-50/50'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-slate-900 truncate">{spec.label}</p>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      {matched
+                        ? `Headcount: ${matched.total_attendance || 0} · Scans: ${checkInCount}`
+                        : 'Not started yet — click to create & lock Kiosk'}
+                    </p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${
+                    isSelected ? 'bg-emerald-600 text-white' : matched ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}>
+                    {isSelected ? 'KIOSK ACTIVE' : matched ? 'Select' : '+ Start'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════
           3. PILL TABS
@@ -626,11 +803,26 @@ export default function UltraAttendancePage() {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr><td colSpan={10} className="py-12 text-center text-slate-400">Loading services...</td></tr>
-                ) : paginatedRows.map((s) => (
+                ) : paginatedRows.map((s) => {
+                  const wm = getWeekdayMeta(s.service_date);
+                  return (
                   <tr key={s.id} className="hover:bg-blue-50/40">
                     <td className="px-4 py-3">
                       <p className="font-extrabold text-slate-900">{s.service_name}</p>
-                      <p className="text-[10px] text-slate-400">{fmtDate(s.service_date)} · {s.service_type}</p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span className="text-[10px] text-slate-400">{fmtDate(s.service_date)} · {s.service_type}</span>
+                        <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-black ${
+                          wm.isSabbath
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : wm.isSunday
+                              ? 'bg-blue-100 text-blue-700'
+                              : wm.isFriday
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {wm.isSabbath ? 'Saturday · Sabbath' : wm.label}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-bold text-slate-800">{s.preacher || '—'}</p>
@@ -648,7 +840,8 @@ export default function UltraAttendancePage() {
                       <button onClick={async () => { if (confirm('Delete service?')) { await deleteRecord('services_church', s.id); loadAll(); } }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={14} /></button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

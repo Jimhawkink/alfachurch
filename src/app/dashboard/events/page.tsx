@@ -10,6 +10,13 @@ import {
 import { fetchTable, insertRecord, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
 import { fmtDate, fmtKES } from '@/lib/church-utils';
 import { useChurchTradition } from '@/components/ChurchTraditionContext';
+import {
+  getQuarterSabbaths,
+  getNextSabbathDate,
+  getNextSundayDate,
+  getFridayVespersForSabbath,
+  getWeekdayMeta,
+} from '@/lib/sabbath-calendar';
 import { UltraModalShell } from '@/components/UltraModalShell';
 import { UltraHeroCard } from '@/components/UltraHeroCard';
 
@@ -102,12 +109,35 @@ export default function UltraEventsCalendarPage() {
   }, [loadAll]);
 
   const openNewModal = (dateIso?: string, preset?: { title: string; category: string; location: string; organizer: string; description: string }) => {
-    const dayStr = dateIso || new Date().toISOString().slice(0, 10);
+    const qSabbaths = getQuarterSabbaths(monthCursor.getFullYear(), monthCursor.getMonth());
+    const upcomingSat = getNextSabbathDate();
+    let defaultDay = dateIso;
+    let defaultTime = scopedTradition === 'sabbath' ? '08:30' : '09:30';
+
+    if (!defaultDay) {
+      if (scopedTradition === 'sabbath') {
+        const t = (preset?.title || '').toLowerCase();
+        if (t.includes('13th sabbath')) {
+          defaultDay = qSabbaths[qSabbaths.length - 1]?.dateStr || upcomingSat;
+        } else if (t.includes('communion')) {
+          defaultDay = qSabbaths[Math.max(0, qSabbaths.length - 2)]?.dateStr || upcomingSat;
+          defaultTime = '10:30';
+        } else if (t.includes('vespers') || t.includes('spiritual emphasis')) {
+          defaultDay = getFridayVespersForSabbath(upcomingSat);
+          defaultTime = '18:00';
+        } else {
+          defaultDay = upcomingSat;
+        }
+      } else {
+        defaultDay = getNextSundayDate();
+      }
+    }
+
     setEditing(null);
     setEvForm({
       title: preset?.title || '',
       category: preset?.category || 'Service',
-      start_datetime: `${dayStr}T${scopedTradition === 'sabbath' ? '08:30' : '09:30'}`,
+      start_datetime: `${defaultDay}T${defaultTime}`,
       location: preset?.location || 'Main Sanctuary',
       organizer: preset?.organizer || (scopedTradition === 'sabbath' ? 'Sabbath Program Board' : 'Ministry Office'),
       capacity: '500',
@@ -117,6 +147,66 @@ export default function UltraEventsCalendarPage() {
       worship_tradition: scopedTradition,
     });
     setModalOpen(true);
+  };
+
+  const [populatingQuarter, setPopulatingQuarter] = useState(false);
+
+  const quarterSabbaths = useMemo(
+    () => getQuarterSabbaths(monthCursor.getFullYear(), monthCursor.getMonth()),
+    [monthCursor]
+  );
+
+  const sabbathByDate = useMemo(
+    () => Object.fromEntries(quarterSabbaths.map((s) => [s.dateStr, s])),
+    [quarterSabbaths]
+  );
+
+  const populateQuarterSabbathCalendar = async () => {
+    if (!quarterSabbaths.length) return;
+    setPopulatingQuarter(true);
+    try {
+      const qNum = quarterSabbaths[0].quarter;
+      const yr = quarterSabbaths[0].year;
+      const firstSat = quarterSabbaths[0].dateStr;
+      const sixthSat = quarterSabbaths[Math.min(5, quarterSabbaths.length - 1)].dateStr;
+      const ninthSat = quarterSabbaths[Math.min(8, quarterSabbaths.length - 1)].dateStr;
+      const twelfthSat = quarterSabbaths[Math.max(0, quarterSabbaths.length - 2)].dateStr;
+      const thirteenthSat = quarterSabbaths[quarterSabbaths.length - 1].dateStr;
+
+      const quarterMilestones = [
+        { title: `Q${qNum} ${yr} · 1st Sabbath Prayer & Fasting`, category: 'Service', dt: `${firstSat}T08:30`, org: 'Elders Council', desc: 'Opening Quarter Consecration, Sabbath School & Divine Worship.' },
+        { title: `Q${qNum} ${yr} · Stewardship & Family Life Sabbath`, category: 'Seminar', dt: `${sixthSat}T08:30`, org: 'Family & Stewardship Dept.', desc: 'Biblical Family & Covenant Stewardship Emphasis Sabbath.' },
+        { title: `Q${qNum} ${yr} · Adventist Youth & Pathfinder Day`, category: 'Youth Camp', dt: `${ninthSat}T08:30`, org: 'Adventist Youth (AY)', desc: 'AY & Pathfinder Parade, Bible Study & Community Impact.' },
+        { title: `Q${qNum} ${yr} · Quarterly Holy Communion Sabbath`, category: 'Fellowship', dt: `${twelfthSat}T10:30`, org: 'Pastoral & Deacons Board', desc: 'Ordinance of Humility & Lord\'s Supper during Divine Service.' },
+        { title: `Q${qNum} ${yr} · 13th Sabbath Mission Offering`, category: 'Service', dt: `${thirteenthSat}T08:30`, org: 'Sabbath School Dept.', desc: 'Children & Youth Quarterly Program with Special 13th Sabbath Offering.' },
+      ];
+
+      let added = 0;
+      for (const m of quarterMilestones) {
+        const exists = events.some((e) => String(e.title || '').toLowerCase() === m.title.toLowerCase());
+        if (!exists) {
+          await insertRecord('events_church', {
+            title: m.title,
+            category: m.category,
+            start_datetime: m.dt,
+            location: 'Main Sanctuary',
+            organizer: m.org,
+            capacity: 1000,
+            registration_fee: 0,
+            is_published: true,
+            description: m.desc,
+            worship_tradition: 'sabbath',
+          });
+          added++;
+        }
+      }
+      toast.success(added > 0 ? `Added ${added} Q${qNum} Sabbath Calendar milestones` : `Q${qNum} Sabbath Calendar already populated!`);
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setPopulatingQuarter(false);
+    }
   };
 
   const openEditModal = (ev: any) => {
@@ -249,7 +339,18 @@ export default function UltraEventsCalendarPage() {
             </h2>
             <span className="text-[10px] font-bold text-slate-400">({meta.scheduleSummary})</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {tradition !== 'sunday' && (
+              <button
+                type="button"
+                disabled={populatingQuarter}
+                onClick={populateQuarterSabbathCalendar}
+                className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-black inline-flex items-center gap-1 transition disabled:opacity-50"
+              >
+                <Sparkles size={13} />
+                {populatingQuarter ? 'Generating...' : `Auto-Populate Q${quarterSabbaths[0]?.quarter || 4} Sabbath Calendar`}
+              </button>
+            )}
             <button onClick={() => loadAll(true)} className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600" title="Refresh">
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
@@ -402,11 +503,21 @@ export default function UltraEventsCalendarPage() {
                       🕯️ 6:00 PM Vespers
                     </div>
                   )}
-                  {showSabbath && isSat && (
-                    <div className="px-1.5 py-0.5 rounded-md bg-emerald-100 border border-emerald-200 text-emerald-900 text-[9px] font-black truncate">
-                      🕊️ Sabbath Worship
-                    </div>
-                  )}
+                  {showSabbath && isSat && (() => {
+                    const qSab = sabbathByDate[cell.dateStr];
+                    return (
+                      <div
+                        title={qSab?.themeLabel || 'Sabbath School 8:30 AM · Divine Service 11:00 AM'}
+                        className={`px-1.5 py-0.5 rounded-md border text-[9px] font-black truncate ${
+                          qSab?.isThirteenth
+                            ? 'bg-amber-100 border-amber-300 text-amber-900'
+                            : 'bg-emerald-100 border-emerald-200 text-emerald-900'
+                        }`}
+                      >
+                        🕊️ {qSab ? `Sabbath #${qSab.sabbathNumber}${qSab.isThirteenth ? ' (13th!)' : ''}` : 'Sabbath Worship'}
+                      </div>
+                    );
+                  })()}
                   {showSunday && (
                     <div className="px-1.5 py-0.5 rounded-md bg-blue-100 border border-blue-200 text-blue-900 text-[9px] font-black truncate">
                       ⛪ Sunday Services

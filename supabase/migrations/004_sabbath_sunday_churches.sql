@@ -108,3 +108,53 @@ VALUES (
 UPDATE public.services_Church
 SET worship_tradition = 'sunday'
 WHERE service_name ILIKE '%Sunday%' OR service_type ILIKE '%Sunday%';
+
+-- Ensure Sabbath Church has real Saturday Sabbath School & Divine Service starter sessions for attendance & biometrics
+INSERT INTO public.services_Church (
+  service_name, service_type, service_date, start_time, preacher, sermon_title, scripture_text,
+  men_count, women_count, youth_count, children_count, visitors_count, salvations_count, worship_tradition
+)
+SELECT
+  'Sabbath School Lesson Study',
+  'Sabbath School',
+  CURRENT_DATE - ((EXTRACT(DOW FROM CURRENT_DATE)::INT + 1) % 7),
+  '08:30',
+  'Elder John Otieno',
+  'Stewards of the Kingdom (Quarterly Lesson)',
+  'Exodus 20:8-11',
+  110, 148, 82, 64, 12, 0, 'sabbath'
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.services_Church WHERE worship_tradition = 'sabbath' AND service_type = 'Sabbath School'
+);
+
+INSERT INTO public.services_Church (
+  service_name, service_type, service_date, start_time, preacher, sermon_title, scripture_text,
+  men_count, women_count, youth_count, children_count, visitors_count, salvations_count, worship_tradition
+)
+SELECT
+  'Sabbath Divine Service',
+  'Divine Service',
+  CURRENT_DATE - ((EXTRACT(DOW FROM CURRENT_DATE)::INT + 1) % 7),
+  '11:00',
+  'Rev. Dr. Samuel Kamau',
+  'Rest & Revival in His Presence',
+  'Isaiah 58:13-14',
+  156, 212, 108, 84, 21, 7, 'sabbath'
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.services_Church WHERE worship_tradition = 'sabbath' AND service_type = 'Divine Service'
+);
+
+INSERT INTO public.events_Church (title, category, start_datetime, location, description, organizer, capacity, registration_required, worship_tradition)
+SELECT
+  'Quarterly Holy Communion Sabbath (Foot-Washing & Lord''s Supper)',
+  'Fellowship',
+  ((CURRENT_DATE + ((6 - EXTRACT(DOW FROM CURRENT_DATE)::INT + 7) % 7))::TEXT || ' 10:30:00+03')::TIMESTAMPTZ,
+  'Main Sanctuary',
+  'Sabbath School at 8:30 AM followed by Ordinance of Humility and Holy Communion Divine Service.',
+  'Elders & Deacons',
+  1200,
+  FALSE,
+  'sabbath'
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.events_Church WHERE worship_tradition = 'sabbath' AND title ILIKE '%Communion Sabbath%'
+);
