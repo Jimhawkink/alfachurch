@@ -33,6 +33,8 @@ const TABLE_POLICIES: Record<string, { read: string[]; write: string[]; orderBy?
   pledges_church:            { read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer', 'pastor'], orderBy: 'created_at' },
   pledge_payments_church:    { read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer', 'pastor'], orderBy: 'payment_date' },
   expenses_church:           { read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer', 'pastor'], orderBy: 'expense_date' },
+  accounts_church:           { read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer', 'pastor'], orderBy: 'id' },
+  mpesa_transactions_church: { read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer', 'pastor'], orderBy: 'created_at' },
   welfare_benevolence_church:{ read: ['super_admin', 'pastor', 'elder', 'treasurer', 'auditor'], write: ['super_admin', 'pastor', 'treasurer', 'elder'], orderBy: 'created_at' },
   staff_church:              { read: ['super_admin', 'pastor', 'treasurer', 'auditor'], write: ['super_admin', 'pastor', 'treasurer'] },
   payroll_church:            { read: ['super_admin', 'pastor', 'treasurer', 'auditor'], write: ['super_admin', 'treasurer'], orderBy: 'pay_month' },

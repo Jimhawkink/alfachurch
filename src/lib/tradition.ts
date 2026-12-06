@@ -174,6 +174,8 @@ export const TRADITION_SCOPED_TABLES = new Set([
   'tithes_offerings_church',
   'pledges_church',
   'expenses_church',
+  'accounts_church',
+  'mpesa_transactions_church',
   'welfare_benevolence_church',
   'prayer_requests_church',
   'pastoral_care_church',

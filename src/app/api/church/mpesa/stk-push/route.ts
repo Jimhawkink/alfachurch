@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAuth, auditLog } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
 import { normalizeKenyanPhone, generateChurchCode } from '@/lib/church-utils';
+import { resolveRequestTradition } from '@/lib/server-tradition';
 
 export async function POST(req: NextRequest) {
   const auth = await requireApiAuth(req);
@@ -15,6 +16,11 @@ export async function POST(req: NextRequest) {
     const givingType = String(body.giving_type || 'Tithe');
     const donorName = String(body.donor_name || auth.session.full_name || 'Church Member');
     const memberId = body.member_id ?? auth.session.linked_member_id ?? null;
+    const channelType = body.channel_type === 'Buy Goods Till' ? 'Buy Goods Till' : 'Paybill STK';
+    const customShortCode = String(body.short_code || process.env.MPESA_SHORTCODE || '522522');
+    const accountRef = String(body.account_reference || givingType).toUpperCase().slice(0, 12);
+    const tradition = resolveRequestTradition(req, 'sabbath');
+    const writeTradition = tradition === 'sunday' ? 'sunday' : 'sabbath';
 
     if (!phone.startsWith('254') || phone.length !== 12) {
       return NextResponse.json({ error: 'Valid Kenyan M-Pesa phone number required (e.g. 0712345678)' }, { status: 400 });
@@ -53,16 +59,16 @@ export async function POST(req: NextRequest) {
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              BusinessShortCode: shortcode,
+              BusinessShortCode: customShortCode,
               Password: pwd,
               Timestamp: ts,
-              TransactionType: 'CustomerPayBillOnline',
+              TransactionType: channelType === 'Buy Goods Till' ? 'CustomerBuyGoodsOnline' : 'CustomerPayBillOnline',
               Amount: amount,
               PartyA: phone,
-              PartyB: shortcode,
+              PartyB: customShortCode,
               PhoneNumber: phone,
-              CallBackURL: process.env.MPESA_CALLBACK_URL || 'https://example.com/api/church/mpesa/callback',
-              AccountReference: givingType.toUpperCase().slice(0, 12),
+              CallBackURL: process.env.MPESA_CALLBACK_URL || `${req.nextUrl.origin}/api/church/mpesa/callback`,
+              AccountReference: accountRef,
               TransactionDesc: `Church ${givingType}`,
             }),
           });
@@ -77,19 +83,27 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await supabase.from('mpesa_transactions_church').insert([
-      {
-        checkout_request_id: actualCheckoutId,
-        merchant_request_id: mpesaResponse?.MerchantRequestID || null,
-        phone,
-        amount,
-        account_reference: givingType,
-        giving_type: givingType,
-        member_id: memberId,
-        status: liveStkSent ? 'pending' : 'simulated_pending',
-        result_desc: liveStkSent ? 'STK Push sent to phone' : 'Daraja credentials not configured — logged in sandbox mode',
-      },
-    ]);
+    const richTx = {
+      checkout_request_id: actualCheckoutId,
+      merchant_request_id: mpesaResponse?.MerchantRequestID || null,
+      phone,
+      amount,
+      account_reference: accountRef,
+      giving_type: givingType,
+      member_id: memberId,
+      status: liveStkSent ? 'pending' : 'simulated_pending',
+      result_desc: liveStkSent ? `${channelType} prompt sent to phone` : `${channelType} (${customShortCode}) queued in sandbox mode`,
+      channel_type: channelType,
+      short_code: customShortCode,
+      donor_name: donorName,
+      account_id: body.account_id ? Number(body.account_id) : null,
+      worship_tradition: writeTradition,
+    };
+    const insFirst = await supabase.from('mpesa_transactions_church').insert([richTx]);
+    if (insFirst.error) {
+      const { channel_type: _c, short_code: _s, donor_name: _d, account_id: _a, worship_tradition: _w, ...baseTx } = richTx;
+      await supabase.from('mpesa_transactions_church').insert([baseTx]);
+    }
 
     // Also create a pending or instant giving receipt only if explicitly requested as offline/manual test
     const receipt = generateChurchCode('CH');

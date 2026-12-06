@@ -3,107 +3,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import {
-  X, Receipt, HeartHandshake, UserCheck, Play, Printer, FileText, CheckCircle2,
+  Receipt, HeartHandshake, UserCheck, Play, Printer, FileText, CheckCircle2,
   Zap, Wrench, Globe, Music, Car, Coffee, Building2, Smartphone, Landmark, Banknote,
   FileCheck2, Plus, Trash2, Sparkles, ShieldCheck, AlertTriangle, Copy, Calculator,
   Stethoscope, GraduationCap, Home, Briefcase, CloudLightning, Heart, Clock, Check,
-  Ban, Calendar, Hash, User,
+  Ban, Calendar, Hash, User, Vault, ArrowUpRight,
 } from 'lucide-react';
 import { apiFetch, insertRecord, updateRecord } from '@/lib/client-api';
 import { fmtKES, fmtDate, generateChurchCode, calculateKenyaPayroll } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
+import { UltraModalShell } from '@/components/UltraModalShell';
 
 /* ───────────────────────────────────────────────────────────────────────────
-   SHARED ULTRA MODAL CHROME & CONSTANTS
+   SHARED CONSTANTS
 ─────────────────────────────────────────────────────────────────────────── */
-
-interface UltraModalShellProps {
-  open: boolean;
-  onClose: () => void;
-  maxWidth?: string;
-  gradient: string;
-  icon: React.ReactNode;
-  title: string;
-  subtitle?: string;
-  badge?: React.ReactNode;
-  footer?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-function UltraModalShell({
-  open,
-  onClose,
-  maxWidth = 'max-w-5xl',
-  gradient,
-  icon,
-  title,
-  subtitle,
-  badge,
-  footer,
-  children,
-}: UltraModalShellProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150"
-    >
-      <div className={`bg-[#f8faff] rounded-[28px] border border-white/80 shadow-[0_30px_90px_rgba(4,17,48,0.45)] w-full ${maxWidth} overflow-hidden max-h-[93vh] flex flex-col`}>
-        {/* Fixed Non-Scrolling Aurora Header */}
-        <div
-          className="px-5 sm:px-7 py-4 sm:py-5 text-white flex items-center justify-between gap-4 relative overflow-hidden shrink-0 no-print"
-          style={{ background: gradient }}
-        >
-          <div className="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute left-1/3 -bottom-16 w-52 h-32 rounded-full bg-amber-300/15 blur-2xl pointer-events-none" />
-          <div className="flex items-center gap-3.5 relative z-10 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 backdrop-blur-sm flex items-center justify-center shadow-lg shrink-0">
-              {icon}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black tracking-tight truncate">{title}</h2>
-                {badge}
-              </div>
-              {subtitle && <p className="text-[11px] text-blue-100/90 font-medium truncate mt-0.5">{subtitle}</p>}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="relative z-10 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center transition shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Scrollable Workspace Body (never clips under header) */}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-
-        {/* Fixed Sticky Action Footer */}
-        {footer && (
-          <div className="px-5 sm:px-7 py-3.5 bg-white border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const EXPENSE_CATEGORIES = [
   { id: 'Utilities', label: 'Utilities', hint: 'Power / Water / Net', icon: Zap, tint: 'from-amber-500 to-orange-600', pill: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -1704,6 +1617,438 @@ export function VoucherPrintModal({ row, onClose }: { row: any | null; onClose: 
           <div className="border-t border-slate-300 pt-1.5">Receiver Signature</div>
         </div>
       </div>
+    </UltraModalShell>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   6. ULTRA TREASURY ACCOUNT / PAYBILL / BUY GOODS TILL STUDIO MODAL
+─────────────────────────────────────────────────────────────────────────── */
+
+const ACCOUNT_TYPES = [
+  { id: 'M-Pesa Paybill', label: 'M-Pesa Paybill', sub: 'Business Paybill + Ref', icon: Smartphone, tint: 'from-emerald-500 to-teal-600' },
+  { id: 'M-Pesa Till', label: 'Buy Goods Till', sub: 'Lipa Na M-Pesa Till', icon: Sparkles, tint: 'from-teal-500 to-cyan-600' },
+  { id: 'Bank', label: 'Bank Account', sub: 'KCB / Equity / Co-op', icon: Landmark, tint: 'from-blue-600 to-indigo-700' },
+  { id: 'Petty Cash', label: 'Petty Cash Safe', sub: 'Sanctuary Physical Vault', icon: Vault, tint: 'from-amber-500 to-orange-600' },
+  { id: 'Mobile Wallet', label: 'Mobile / Pochi', sub: 'Treasurer Line', icon: Smartphone, tint: 'from-violet-500 to-purple-600' },
+  { id: 'Reserve', label: 'Project Reserve', sub: 'Building / Endowment', icon: Building2, tint: 'from-slate-600 to-slate-800' },
+] as const;
+
+export function TreasuryAccountModal({
+  open,
+  onClose,
+  initialData,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialData: any | null;
+  onSaved: () => Promise<void>;
+}) {
+  const { scopedTradition } = useChurchTradition();
+  const [form, setForm] = useState({
+    account_code: '',
+    account_name: '',
+    account_type: 'M-Pesa Paybill',
+    provider_name: 'Safaricom M-Pesa',
+    account_number: '',
+    paybill_or_till: '',
+    account_reference_format: 'TITHE / OFFERING',
+    opening_balance: '0',
+    worship_tradition: scopedTradition,
+    notes: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialData && !initialData.__virtual) {
+      setForm({
+        account_code: initialData.account_code || '',
+        account_name: initialData.account_name || '',
+        account_type: initialData.account_type || 'M-Pesa Paybill',
+        provider_name: initialData.provider_name || 'Safaricom M-Pesa',
+        account_number: initialData.account_number || '',
+        paybill_or_till: initialData.paybill_or_till || '',
+        account_reference_format: initialData.account_reference_format || 'TITHE / OFFERING',
+        opening_balance: String(initialData.opening_balance ?? 0),
+        worship_tradition: initialData.worship_tradition || scopedTradition,
+        notes: initialData.notes || '',
+      });
+    } else {
+      setForm({
+        account_code: generateChurchCode('ACC'),
+        account_name: initialData?.account_name || '',
+        account_type: initialData?.account_type || 'M-Pesa Paybill',
+        provider_name: initialData?.provider_name || 'Safaricom M-Pesa',
+        account_number: initialData?.account_number || '',
+        paybill_or_till: initialData?.paybill_or_till || '',
+        account_reference_format: initialData?.account_reference_format || 'TITHE / OFFERING',
+        opening_balance: String(initialData?.opening_balance ?? 0),
+        worship_tradition: scopedTradition,
+        notes: initialData?.notes || '',
+      });
+    }
+  }, [open, initialData, scopedTradition]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.account_name.trim()) {
+      toast.error('Account or Paybill/Till name is required');
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        account_code: form.account_code.trim() || generateChurchCode('ACC'),
+        opening_balance: Number(form.opening_balance || 0),
+        is_active: true,
+      };
+      if (initialData?.id && !initialData.__virtual) {
+        await updateRecord('accounts_church', initialData.id, payload);
+        toast.success('Treasury account updated');
+      } else {
+        await insertRecord('accounts_church', payload);
+        toast.success(`${payload.account_name} saved to Treasury`);
+      }
+      await onSaved();
+      onClose();
+    } catch (err: any) {
+      toast.error(
+        err?.message?.includes('accounts_church')
+          ? 'Run migration 005_finance_accounts_mpesa.sql in Supabase SQL Editor first to persist custom accounts.'
+          : err.message
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <UltraModalShell
+      open={open}
+      onClose={onClose}
+      maxWidth="max-w-4xl"
+      gradient="linear-gradient(120deg, #041d29 0%, #059669 52%, #1d4ed8 100%)"
+      icon={<Landmark className="w-5 h-5 text-amber-300" />}
+      title={initialData && !initialData.__virtual ? 'Edit Bank Account / Paybill / Till' : 'Configure Sanctuary Account, Paybill or Buy Goods Till'}
+      subtitle="Safaricom Lipa Na M-Pesa · Bank Settlement · Petty Cash Safe · Tradition Isolation"
+      badge={<span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-mono font-bold text-amber-200">{form.account_code}</span>}
+      footer={
+        <>
+          <span className="text-xs text-slate-500">Opening Balance: <strong className="text-emerald-700 font-mono">{fmtKES(form.opening_balance)}</strong></span>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">Cancel</button>
+            <button type="submit" form="treasury-acc-form" disabled={saving} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-lg inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" />
+              {saving ? 'Saving...' : 'Save Treasury Account'}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <form id="treasury-acc-form" onSubmit={submit} className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+            <label className="block text-[10px] font-black text-slate-500 uppercase">Account / Collection Channel Type *</label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {ACCOUNT_TYPES.map((t) => {
+                const Icon = t.icon;
+                const active = form.account_type === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setForm({ ...form, account_type: t.id })}
+                    className={`p-2.5 rounded-xl border text-left flex items-center gap-2 transition ${
+                      active ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500/30' : 'border-slate-200 bg-slate-50/70'
+                    }`}
+                  >
+                    <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${t.tint} text-white flex items-center justify-center shrink-0`}>
+                      <Icon className="w-3.5 h-3.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-black text-slate-900 truncate">{t.label}</p>
+                      <p className="text-[9px] text-slate-400 truncate">{t.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2 grid grid-cols-2 gap-2">
+              {[
+                { id: 'sabbath' as const, label: '🕯️ Sabbath Church Treasury' },
+                { id: 'sunday' as const, label: '⛪ Sunday Church Treasury' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setForm({ ...form, worship_tradition: opt.id })}
+                  className={`py-2 rounded-xl border text-xs font-black ${
+                    form.worship_tradition === opt.id ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-600'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Account / Till / Paybill Label *</label>
+              <input required value={form.account_name} onChange={(e) => setForm({ ...form, account_name: e.target.value })} placeholder="e.g. Sabbath Sanctuary Paybill (522522) / Till 884422" className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Bank / Provider Name</label>
+              <input value={form.provider_name} onChange={(e) => setForm({ ...form, provider_name: e.target.value })} placeholder="Safaricom / KCB / Equity" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Paybill / Till / Shortcode</label>
+              <input value={form.paybill_or_till} onChange={(e) => setForm({ ...form, paybill_or_till: e.target.value })} placeholder="522522 or Till 884422" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Bank Account / Wallet #</label>
+              <input value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="1280449201" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Opening Balance (KES)</label>
+              <input type="number" value={form.opening_balance} onChange={(e) => setForm({ ...form, opening_balance: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-black" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Account Reference Format (for Paybill)</label>
+              <input value={form.account_reference_format} onChange={(e) => setForm({ ...form, account_reference_format: e.target.value })} placeholder="e.g. TITHE / OFFERING / CAMP" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono" />
+            </div>
+          </div>
+        </div>
+
+        {/* Right Pane Live Paybill / Till / Account Instruction Card */}
+        <div className="lg:col-span-5">
+          <div className="rounded-[24px] bg-white border border-slate-200 shadow-lg overflow-hidden">
+            <div className="p-4 text-white" style={{ background: 'linear-gradient(135deg, #064e3b, #059669)' }}>
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[9px] font-black uppercase">{form.account_type}</span>
+              <h3 className="text-base font-black mt-1.5">{form.account_name || 'Sanctuary Treasury Account'}</h3>
+              <p className="text-xl font-black font-mono text-amber-300 mt-1">{form.paybill_or_till || form.account_number || '522522'}</p>
+            </div>
+            <div className="p-4 space-y-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+                <p className="font-black text-[11px]">Congregation Payment Card Preview</p>
+                <p>Provider: <strong>{form.provider_name || 'Safaricom M-Pesa'}</strong></p>
+                <p>{form.account_type === 'M-Pesa Till' ? 'Till No:' : form.account_type === 'M-Pesa Paybill' ? 'Paybill:' : 'Account #:'}{' '}
+                  <strong className="font-mono">{form.paybill_or_till || form.account_number || 'Pending'}</strong>
+                </p>
+                <p>Account / Ref: <strong className="font-mono">{form.account_reference_format || 'TITHE'}</strong></p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex justify-between">
+                <span className="text-slate-500">Opening Balance</span>
+                <strong className="font-mono text-slate-900">{fmtKES(form.opening_balance)}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </UltraModalShell>
+  );
+}
+
+/* ───────────────────────────────────────────────────────────────────────────
+   7. ULTRA M-PESA PAYBILL / BUY GOODS TILL & PAYMENT COLLECTION STUDIO
+─────────────────────────────────────────────────────────────────────────── */
+
+export function MpesaPaymentModal({
+  open,
+  onClose,
+  accounts = [],
+  onCompleted,
+}: {
+  open: boolean;
+  onClose: () => void;
+  accounts?: any[];
+  onCompleted: () => Promise<void>;
+}) {
+  const { scopedTradition, meta } = useChurchTradition();
+  const [mode, setMode] = useState<'stk' | 'direct'>('stk');
+  const [channelType, setChannelType] = useState<'Paybill STK' | 'Buy Goods Till'>('Paybill STK');
+  const [form, setForm] = useState({
+    donor_name: '',
+    phone: '',
+    amount: '1000',
+    giving_type: 'Tithe',
+    short_code: '522522',
+    account_reference: 'TITHE',
+    mpesa_code: '',
+    account_id: '',
+  });
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const paybillAcc = accounts.find((a) => a.account_type === 'M-Pesa Paybill');
+    const tillAcc = accounts.find((a) => a.account_type === 'M-Pesa Till');
+    const active = channelType === 'Buy Goods Till' ? tillAcc : paybillAcc;
+    setForm((prev) => ({
+      ...prev,
+      short_code: active?.paybill_or_till || active?.account_number || (channelType === 'Buy Goods Till' ? '8844220' : '522522'),
+      account_id: active?.id && !active.__virtual ? String(active.id) : '',
+    }));
+  }, [open, channelType, accounts]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Number(form.amount || 0);
+    if (!amt || amt <= 0) {
+      toast.error('Enter a valid amount');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === 'stk') {
+        const res = await apiFetch('/api/church/mpesa/stk-push', {
+          method: 'POST',
+          body: JSON.stringify({
+            phone: form.phone,
+            amount: amt,
+            giving_type: form.giving_type,
+            donor_name: form.donor_name || 'Church Member',
+            channel_type: channelType,
+            short_code: form.short_code,
+            account_reference: form.account_reference || form.giving_type,
+            account_id: form.account_id ? Number(form.account_id) : null,
+          }),
+        });
+        toast.success(res.message);
+      } else {
+        const code = form.mpesa_code.trim().toUpperCase() || generateChurchCode('MPESA');
+        await insertRecord('tithes_offerings_church', {
+          receipt_number: generateChurchCode('CH'),
+          donor_name: form.donor_name.trim() || 'M-Pesa Congregation Donor',
+          donor_phone: form.phone.trim() || null,
+          giving_type: form.giving_type,
+          amount: amt,
+          payment_method: 'M-Pesa',
+          mpesa_code: code,
+          reference_number: `${form.short_code} · ${form.account_reference || form.giving_type}`,
+          giving_date: new Date().toISOString().slice(0, 10),
+          recorded_by: `Finance Desk (${channelType})`,
+          worship_tradition: scopedTradition,
+        });
+        toast.success(`Verified ${channelType} payment (${code}) posted to ledger!`);
+      }
+      await onCompleted();
+      onClose();
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <UltraModalShell
+      open={open}
+      onClose={onClose}
+      maxWidth="max-w-3xl"
+      gradient="linear-gradient(120deg, #064e3b 0%, #059669 58%, #0284c7 100%)"
+      icon={<Smartphone className="w-5 h-5 text-amber-300" />}
+      title="M-Pesa Paybill, Buy Goods Till & STK Collection Studio"
+      subtitle={`${meta.label} · Instant Safaricom Prompt or Confirmed Till/Paybill Slip Posting`}
+      footer={
+        <>
+          <span className="text-xs text-slate-500">
+            {channelType} <strong className="font-mono text-slate-900">{form.short_code}</strong> · <strong className="text-emerald-700 font-mono">{fmtKES(form.amount)}</strong>
+          </span>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold">Cancel</button>
+            <button type="submit" form="mpesa-pay-form" disabled={busy} className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-lg inline-flex items-center gap-1.5">
+              <ArrowUpRight className="w-4 h-4" />
+              {busy ? 'Processing...' : mode === 'stk' ? `Send ${channelType} Prompt` : 'Post Verified Payment'}
+            </button>
+          </div>
+        </>
+      }
+    >
+      <form id="mpesa-pay-form" onSubmit={submit} className="p-5 sm:p-6 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-sm grid grid-cols-2 gap-2">
+          {[
+            { id: 'stk' as const, label: '📲 Send Live STK Prompt' },
+            { id: 'direct' as const, label: '✅ Record Confirmed Paybill / Till Slip' },
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMode(m.id)}
+              className={`py-2 px-3 rounded-xl text-xs font-black border transition ${
+                mode === m.id ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {(['Paybill STK', 'Buy Goods Till'] as const).map((ct) => (
+              <button
+                key={ct}
+                type="button"
+                onClick={() => setChannelType(ct)}
+                className={`p-2.5 rounded-xl border text-left transition ${
+                  channelType === ct ? 'border-blue-500 bg-blue-50 text-blue-900' : 'border-slate-200 bg-slate-50 text-slate-600'
+                }`}
+              >
+                <p className="text-xs font-black">{ct}</p>
+                <p className="text-[10px] opacity-75">{ct === 'Paybill STK' ? 'CustomerPayBillOnline + Account Ref' : 'CustomerBuyGoodsOnline Direct Till'}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Safaricom Phone *</label>
+              <input required={mode === 'stk'} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="0712345678" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Donor Name</label>
+              <input value={form.donor_name} onChange={(e) => setForm({ ...form, donor_name: e.target.value })} placeholder="Member / Congregation Name" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Paybill / Till Shortcode</label>
+              <input value={form.short_code} onChange={(e) => setForm({ ...form, short_code: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-black" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Account Reference / Envelope</label>
+              <input value={form.account_reference} onChange={(e) => setForm({ ...form, account_reference: e.target.value.toUpperCase() })} placeholder="TITHE / OFFERING / BUILD" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono uppercase" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Amount (KES) *</label>
+              <input required type="number" min={10} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-mono font-black" />
+            </div>
+            {mode === 'direct' && (
+              <div>
+                <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">Confirmed M-Pesa Receipt Code</label>
+                <input value={form.mpesa_code} onChange={(e) => setForm({ ...form, mpesa_code: e.target.value.toUpperCase() })} placeholder="e.g. UB12XYZ890" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold uppercase" />
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {['Tithe', 'Offering', 'Thanksgiving', 'Building Fund', 'Missions', 'Welfare'].map((gt) => (
+              <button
+                key={gt}
+                type="button"
+                onClick={() => setForm({ ...form, giving_type: gt, account_reference: gt.toUpperCase().slice(0, 10) })}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                  form.giving_type === gt ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                }`}
+              >
+                {gt}
+              </button>
+            ))}
+          </div>
+        </div>
+      </form>
     </UltraModalShell>
   );
 }
