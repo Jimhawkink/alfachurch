@@ -39,7 +39,8 @@ export default function MinistryCareScreen() {
     try {
       await postChurchAction(session.token, {
         action: 'record_service_attendance',
-        service_name: 'Sunday Celebration Service',
+        service_name: session?.church?.worship_tradition === 'sunday' ? 'Sunday Celebration Service' : 'Sabbath Divine Service',
+        service_type: session?.church?.worship_tradition === 'sunday' ? 'Sunday Service' : 'Divine Service',
         men_count: Number(men || 0),
         women_count: Number(women || 0),
         youth_count: Number(youth || 0),
@@ -105,7 +106,7 @@ export default function MinistryCareScreen() {
       {isLeaderOrPastor && (
         <>
           <View style={[cardStyle, { marginBottom: 14 }]}>
-            <Text style={styles.title}>📊 Record Sunday Service Headcount</Text>
+            <Text style={styles.title}>📊 Record Worship Service Headcount</Text>
             <View style={styles.grid2}>
               <TextInput style={styles.halfInput} value={men} onChangeText={setMen} keyboardType="numeric" placeholder="Men" />
               <TextInput style={styles.halfInput} value={women} onChangeText={setWomen} keyboardType="numeric" placeholder="Women" />

@@ -7,10 +7,12 @@ import {
   Users, UserPlus, Wallet, AlertTriangle, CreditCard, CheckCircle2,
   FileText, Mail, BarChart3, UsersRound, HeartHandshake, BookOpen,
   Settings, Zap, ArrowRight, ChevronLeft, ChevronRight, Activity,
-  Calendar, DollarSign, Search,
+  Calendar, DollarSign, Search, Sparkles, Sun, Layers, ShieldCheck, Info, X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/client-api';
 import { fmtKES } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
+import { TRADITION_META } from '@/lib/tradition';
 import {
   UltraMiddleChurchSection,
   GivingVsExpensesBarChart,
@@ -72,9 +74,11 @@ function StatCard({
 }
 
 export default function ChurchDashboardPage() {
+  const { tradition, setTradition, meta, switchVersion } = useChurchTradition();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [guideOpen, setGuideOpen] = useState(false);
   const [paySearch, setPaySearch] = useState('');
   const [payPage, setPayPage] = useState(1);
   const [visitorSearch, setVisitorSearch] = useState('');
@@ -82,14 +86,14 @@ export default function ChurchDashboardPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await apiFetch('/api/church/dashboard');
+      const res = await apiFetch(`/api/church/dashboard?tradition=${encodeURIComponent(tradition)}`);
       setData(res);
     } catch (err: any) {
       toast.error(err.message || 'Failed to load dashboard');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tradition, switchVersion]);
 
   useEffect(() => {
     load();
@@ -140,8 +144,188 @@ export default function ChurchDashboardPage() {
   const healthLabel = healthScore >= 75 ? 'Excellent' : healthScore >= 50 ? 'Good' : 'Needs Attention';
   const operatingRatio = k.totalGivingAll > 0 ? Math.round((k.totalExpensesAll / k.totalGivingAll) * 100) : 0;
 
+  const sabbathComp = data?.comparison?.sabbath || {};
+  const sundayComp = data?.comparison?.sunday || {};
+
   return (
     <div className="space-y-4">
+      {/* ══════════════════════════════════════════════════
+          🕯️ / ⛪ EXECUTIVE SABBATH & SUNDAY SANCTUARY SWITCHER
+      ══════════════════════════════════════════════════ */}
+      <div className="bg-white/90 backdrop-blur-xl border border-white rounded-[24px] p-4 shadow-[0_6px_28px_rgba(15,40,90,0.07)] space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="w-11 h-11 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md"
+              style={{ background: meta.gradient }}
+            >
+              {tradition === 'sabbath' ? <Sparkles className="w-5 h-5 text-amber-300" /> : tradition === 'sunday' ? <Sun className="w-5 h-5 text-amber-300" /> : <Layers className="w-5 h-5 text-amber-300" />}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+                  {data?.church?.church_name || 'Alpha Grace Sanctuary'} · {meta.label}
+                </h1>
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                  data?.schemaSeparated
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                }`}>
+                  {data?.schemaSeparated ? '✓ Isolated DB Partition' : 'Smart Separation Mode'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">{meta.scheduleSummary}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="bg-[#f1f6fd] p-1 rounded-2xl border border-slate-200/80 flex items-center gap-1">
+              {([
+                { id: 'sabbath', label: '🕯️ Sabbath Church' },
+                { id: 'sunday', label: '⛪ Sunday Church' },
+                { id: 'all', label: '🌐 Combined' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setTradition(opt.id);
+                    toast.success(`Loaded ${TRADITION_META[opt.id].label}`);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-[11px] font-black transition-all whitespace-nowrap ${
+                    tradition === opt.id
+                      ? TRADITION_META[opt.id].pillActiveClass
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5"
+            >
+              <Info size={13} className="text-blue-600" />
+              <span>How Separated</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Side-by-Side Sabbath vs Sunday Comparison Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setTradition('sabbath')}
+            className={`text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+              tradition === 'sabbath'
+                ? 'border-emerald-400 bg-gradient-to-r from-emerald-50/90 to-teal-50/70 shadow-sm ring-1 ring-emerald-400/40'
+                : 'border-slate-200/80 bg-[#f8faff] hover:bg-emerald-50/40'
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span className="text-xs font-black text-slate-900">Sabbath Church (Saturday)</span>
+                {tradition === 'sabbath' && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black">ACTIVE</span>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                Latest: {sabbathComp.latestServiceName || 'Sabbath Divine Service'} ({sabbathComp.servicesCount ?? 0} services)
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-right shrink-0">
+              <div>
+                <p className="text-xs font-black text-slate-900">{sabbathComp.membersCount ?? 0}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Members</p>
+              </div>
+              <div>
+                <p className="text-xs font-black text-emerald-700 font-mono">{fmtShort(sabbathComp.totalGiving || 0)}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Giving</p>
+              </div>
+              <div>
+                <p className="text-xs font-black text-indigo-700">{sabbathComp.latestAttendance ?? 0}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Att.</p>
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTradition('sunday')}
+            className={`text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+              tradition === 'sunday'
+                ? 'border-blue-400 bg-gradient-to-r from-blue-50/90 to-indigo-50/70 shadow-sm ring-1 ring-blue-400/40'
+                : 'border-slate-200/80 bg-[#f8faff] hover:bg-blue-50/40'
+            }`}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-blue-500" />
+                <span className="text-xs font-black text-slate-900">Sunday Church (Lord&apos;s Day)</span>
+                {tradition === 'sunday' && (
+                  <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-black">ACTIVE</span>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                Latest: {sundayComp.latestServiceName || 'Sunday Celebration'} ({sundayComp.servicesCount ?? 0} services)
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-right shrink-0">
+              <div>
+                <p className="text-xs font-black text-slate-900">{sundayComp.membersCount ?? 0}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Members</p>
+              </div>
+              <div>
+                <p className="text-xs font-black text-blue-700 font-mono">{fmtShort(sundayComp.totalGiving || 0)}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Giving</p>
+              </div>
+              <div>
+                <p className="text-xs font-black text-indigo-700">{sundayComp.latestAttendance ?? 0}</p>
+                <p className="text-[9px] text-slate-400 font-bold uppercase">Att.</p>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Separation Architecture Guide Modal */}
+      {guideOpen && (
+        <div className="fixed inset-0 z-[130] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setGuideOpen(false)}>
+          <div className="bg-white rounded-[26px] border border-white max-w-xl w-full shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 text-white flex items-center justify-between" style={{ background: meta.gradient }}>
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="text-sm font-black">Sabbath &amp; Sunday Clean Separation Architecture</h3>
+                  <p className="text-[11px] text-blue-100">Isolated records, custom liturgy schedules &amp; zero data mixing</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setGuideOpen(false)} className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-6 space-y-3 text-xs text-slate-600">
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <p className="font-black text-emerald-900">1. Tradition Partitioning Across Every Module</p>
+                <p className="mt-1">Every Member, Service Headcount, Biometric Check-In, Tithe/Offering, Pledge, Expense, Visitor, Ministry, Roster, Sermon &amp; Event is stamped with <code className="font-mono font-bold">worship_tradition</code> (<code className="font-mono">sabbath</code> or <code className="font-mono">sunday</code>). Switching at the top scopes ALL pages &amp; exports cleanly.</p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200">
+                <p className="font-black text-blue-900">2. Tailored Service &amp; Department Terminology</p>
+                <p className="mt-1">Sabbath mode uses <strong>Sabbath School, Divine Service, AY Program, Friday Vespers</strong> and Sabbath Child classes (Cradle Roll–Earliteen). Sunday mode uses <strong>First/Second Service, Kesha/Vigil, Sunday School</strong>.</p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <p className="font-black text-amber-900">3. Supabase SQL Status: {data?.schemaSeparated ? 'Partition Active' : 'Run Migration 004 Recommended'}</p>
+                <p className="mt-1">Execute <code className="font-mono font-bold">supabase/migrations/004_sabbath_sunday_churches.sql</code> in Supabase SQL Editor to lock hard database isolation and add separate Sabbath/Sunday branches (existing data safely defaults to <code className="font-mono">sabbath</code>).</p>
+              </div>
+              <div className="flex justify-end pt-2">
+                <button type="button" onClick={() => setGuideOpen(false)} className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-black">Got It</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ══════════════════════════════════════════════════
           ✨ ULTRA-PREMIUM 4-STAT HERO CARDS (EXACT APSIMS STYLE)
       ══════════════════════════════════════════════════ */}
@@ -486,7 +670,7 @@ export default function ChurchDashboardPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
             <StatCard icon="⛪" label="Active Members" value={String(k.activeMembers ?? 0)} sub={`${k.maleMembers ?? 0} men · ${k.femaleMembers ?? 0} women`} color="#2563eb" bg="#eff6ff" trend="up" trendLabel={`${k.baptizedPct ?? 0}% baptized`} href="/dashboard/members" />
             <StatCard icon="💰" label="Monthly Giving" value={fmtShort(k.monthlyGiving)} sub={`All-time ${fmtShort(k.totalGivingAll)}`} color="#059669" bg="#ecfdf5" trend="up" trendLabel={`${k.pledgeCompletionPct ?? 0}% pledges`} href="/dashboard/giving" />
-            <StatCard icon="✅" label="Last Service" value={String(k.latestAttendance ?? 0)} sub={k.latestServiceName || 'Sunday Service'} color="#0891b2" bg="#e0f2fe" trend="up" trendLabel={`${k.latestSalvations ?? 0} saved`} href="/dashboard/attendance" />
+            <StatCard icon="✅" label={tradition === 'sabbath' ? 'Last Sabbath' : tradition === 'sunday' ? 'Last Sunday' : 'Last Service'} value={String(k.latestAttendance ?? 0)} sub={k.latestServiceName || meta.defaultServiceName} color="#0891b2" bg="#e0f2fe" trend="up" trendLabel={`${k.latestSalvations ?? 0} saved`} href="/dashboard/attendance" />
             <StatCard icon="📊" label="Net Position" value={fmtShort(Math.abs(k.netSurplus || 0))} sub={`Exp ${fmtShort(k.totalExpensesAll)}`} color={(k.netSurplus || 0) >= 0 ? '#7c3aed' : '#dc2626'} bg="#f5f3ff" trend={(k.netSurplus || 0) >= 0 ? 'up' : 'down'} trendLabel={(k.netSurplus || 0) >= 0 ? 'Surplus' : 'Deficit'} href="/dashboard/finance" />
           </div>
 
@@ -628,6 +812,64 @@ export default function ChurchDashboardPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Intelligent Sanctuary Advisory & Action Engine */}
+          <div className="bg-white/85 backdrop-blur-xl rounded-[22px] border border-white/95 shadow-[0_4px_24px_rgba(20,50,120,0.06)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-emerald-600 text-white flex items-center justify-center shadow-sm">
+                  <Sparkles size={14} />
+                </div>
+                <div>
+                  <h3 className="text-xs font-black text-slate-800 tracking-tight">Intelligent Sanctuary Recommendations ({meta.label})</h3>
+                  <p className="text-[10px] text-slate-400 font-medium">Real-time pastoral, attendance &amp; stewardship triggers computed from live database telemetry</p>
+                </div>
+              </div>
+              <Link href="/dashboard/events" className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1">
+                <span>Open {meta.shortLabel} Calendar</span> <ChevronRight size={12} />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <Link href="/dashboard/visitors" className="p-3 rounded-2xl bg-[#f5f8fd] hover:bg-blue-50/70 border border-blue-100 flex items-center justify-between gap-2 transition">
+                <div className="min-w-0">
+                  <span className="text-[9px] font-black uppercase text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">Shepherding Priority</span>
+                  <p className="text-xs font-black text-slate-800 mt-1 truncate">
+                    {(k.pendingVisitors ?? 0) > 0
+                      ? `${k.pendingVisitors} First-Timers Awaiting Follow-Up`
+                      : 'All Visitors Shepherded'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">Assign elders/deacons &amp; send SMS</p>
+                </div>
+                <ArrowRight size={14} className="text-blue-600 shrink-0" />
+              </Link>
+
+              <Link href="/dashboard/pastoral-care" className="p-3 rounded-2xl bg-[#f5f8fd] hover:bg-emerald-50/70 border border-emerald-100 flex items-center justify-between gap-2 transition">
+                <div className="min-w-0">
+                  <span className="text-[9px] font-black uppercase text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Discipleship &amp; Baptism</span>
+                  <p className="text-xs font-black text-slate-800 mt-1 truncate">
+                    {Math.max(0, (k.totalMembers ?? 0) - (k.baptizedMembers ?? 0))} Candidates Unbaptized
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    {tradition === 'sunday' ? 'Schedule Water Baptism Service' : 'Prepare Baptismal Sabbath Pool'}
+                  </p>
+                </div>
+                <ArrowRight size={14} className="text-emerald-600 shrink-0" />
+              </Link>
+
+              <Link href="/dashboard/finance" className="p-3 rounded-2xl bg-[#f5f8fd] hover:bg-purple-50/70 border border-purple-100 flex items-center justify-between gap-2 transition">
+                <div className="min-w-0">
+                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${operatingRatio <= 85 ? 'text-emerald-700 bg-emerald-100' : 'text-rose-700 bg-rose-100'}`}>
+                    {operatingRatio <= 85 ? 'Healthy Stewardship' : 'High Spend Advisory'}
+                  </span>
+                  <p className="text-xs font-black text-slate-800 mt-1 truncate">
+                    Operating Spend at {operatingRatio}% of Giving
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">Review vouchers, P&amp;L &amp; payroll</p>
+                </div>
+                <ArrowRight size={14} className="text-purple-600 shrink-0" />
+              </Link>
+            </div>
           </div>
 
           {/* 12-Month Giving vs Expenses + Giving Breakdown Donut */}

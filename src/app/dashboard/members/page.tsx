@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { fetchTable, insertRecord, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
 import { fmtDate, generateChurchCode } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 import {
   MemberFormModal,
   MemberProfileModal,
@@ -21,6 +22,7 @@ import {
 type MainTab = 'members' | 'families' | 'breakdown';
 
 export default function UltraMembersPage() {
+  const { tradition, meta, switchVersion } = useChurchTradition();
   const [members, setMembers] = useState<any[]>([]);
   const [families, setFamilies] = useState<any[]>([]);
   const [cellGroups, setCellGroups] = useState<any[]>([]);
@@ -68,14 +70,14 @@ export default function UltraMembersPage() {
       setFamilies(f);
       setCellGroups(c);
       setMinistries(min);
-      if (isRefresh) toast.success('Congregation directory synced');
+      if (isRefresh) toast.success(`${meta.label} directory synced`);
     } catch (err: any) {
       toast.error(err.message || 'Failed to load members');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [meta.label, tradition, switchVersion]);
 
   useEffect(() => {
     loadAll();

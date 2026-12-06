@@ -2,6 +2,13 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAuth, validateCsrf, hashPassword, auditLog } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
+import { TRADITION_SCOPED_TABLES } from '@/lib/tradition';
+import {
+  resolveRequestTradition,
+  selectWithTraditionFallback,
+  insertWithTraditionFallback,
+  updateWithTraditionFallback,
+} from '@/lib/server-tradition';
 
 // Strict allowlist of _Church tables and permitted roles
 const TABLE_POLICIES: Record<string, { read: string[]; write: string[]; orderBy?: string }> = {
@@ -66,15 +73,19 @@ export async function GET(req: NextRequest) {
 
   const limit = Math.min(Number(searchParams.get('limit') || 250), 1000);
   const supabase = getServiceSupabase();
+  const isScoped = TRADITION_SCOPED_TABLES.has(table);
+  const requestedTradition = isScoped ? resolveRequestTradition(req, 'all') : 'all';
 
-  let query = supabase.from(table).select('*').limit(limit);
-  if (policy.orderBy) {
-    query = query.order(policy.orderBy, { ascending: false });
-  } else {
-    query = query.order('id', { ascending: false });
-  }
-
-  const { data, error } = await query;
+  const { data, schemaSeparated, error } = await selectWithTraditionFallback(
+    supabase,
+    table,
+    requestedTradition,
+    (q) => {
+      let ordered = policy.orderBy ? q.order(policy.orderBy, { ascending: false }) : q.order('id', { ascending: false });
+      return ordered.limit(limit);
+    },
+    'sabbath'
+  );
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -88,7 +99,7 @@ export async function GET(req: NextRequest) {
     return row;
   });
 
-  return NextResponse.json({ data: sanitized });
+  return NextResponse.json({ data: sanitized, tradition: requestedTradition, schemaSeparated });
 }
 
 export async function POST(req: NextRequest) {
@@ -113,9 +124,13 @@ export async function POST(req: NextRequest) {
     record.password_hash = await hashPassword(String(record.password));
     delete record.password;
   }
+  if (TRADITION_SCOPED_TABLES.has(table) && !record.worship_tradition) {
+    const reqTrad = resolveRequestTradition(req, 'sabbath');
+    record.worship_tradition = reqTrad === 'sunday' ? 'sunday' : 'sabbath';
+  }
 
   const supabase = getServiceSupabase();
-  const { data, error } = await supabase.from(table).insert([record]).select().single();
+  const { data, error } = await insertWithTraditionFallback(supabase, table, record);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -177,7 +192,7 @@ export async function PATCH(req: NextRequest) {
   }
 
   const supabase = getServiceSupabase();
-  const { data, error } = await supabase.from(table).update(updates).eq('id', id).select().single();
+  const { data, error } = await updateWithTraditionFallback(supabase, table, id, updates);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

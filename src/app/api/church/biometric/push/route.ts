@@ -2,6 +2,8 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSession, auditLog } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
+import { normalizeTradition } from '@/lib/tradition';
+import { isMissingTraditionColumnError } from '@/lib/server-tradition';
 
 /**
  * Biometric Attendance Push & Kiosk Check-In Endpoint
@@ -89,16 +91,30 @@ export async function POST(req: NextRequest) {
       ? `${member.first_name} ${member.last_name}`
       : enrollment?.member_name || 'Member';
 
-    // 2. Determine Service (passed service_id, or today's service, or latest service)
+    const requestedTrad = normalizeTradition(body.tradition || req.headers.get('x-church-tradition'), 'sabbath');
+    const resolvedTrad = requestedTrad === 'sunday' ? 'sunday' : 'sabbath';
+
+    // 2. Determine Service (passed service_id, or latest service matching tradition, or latest overall)
     let serviceId: number | null = body.service_id ? Number(body.service_id) : null;
     if (!serviceId) {
-      const { data: latestSvc } = await supabase
+      const scopedSvc = await supabase
         .from('services_church')
         .select('id')
+        .eq('worship_tradition', resolvedTrad)
         .order('service_date', { ascending: false })
         .limit(1)
         .maybeSingle();
-      serviceId = latestSvc?.id || null;
+      if (!scopedSvc.error && scopedSvc.data?.id) {
+        serviceId = scopedSvc.data.id;
+      } else {
+        const { data: latestSvc } = await supabase
+          .from('services_church')
+          .select('id')
+          .order('service_date', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        serviceId = latestSvc?.id || null;
+      }
     }
 
     // 3. Log biometric scan
@@ -128,21 +144,20 @@ export async function POST(req: NextRequest) {
     // 4. Automatically record attendance into attendance_church
     const todayDate = punchTime.slice(0, 10);
     if (member?.id && serviceId) {
-      await supabase
-        .from('attendance_church')
-        .upsert(
-          [
-            {
-              service_id: serviceId,
-              member_id: member.id,
-              attendance_date: todayDate,
-              status: 'Present',
-              check_in_method: 'Biometric',
-              marked_by: device ? device.device_name : session?.full_name || 'Biometric Kiosk',
-            },
-          ],
-          { onConflict: 'service_id,member_id' }
-        );
+      const attRow = {
+        service_id: serviceId,
+        member_id: member.id,
+        attendance_date: todayDate,
+        status: 'Present',
+        check_in_method: 'Biometric',
+        marked_by: device ? device.device_name : session?.full_name || 'Biometric Kiosk',
+        worship_tradition: resolvedTrad,
+      };
+      const upFirst = await supabase.from('attendance_church').upsert([attRow], { onConflict: 'service_id,member_id' });
+      if (upFirst.error && isMissingTraditionColumnError(upFirst.error)) {
+        const { worship_tradition: _omit, ...plainRow } = attRow;
+        await supabase.from('attendance_church').upsert([plainRow], { onConflict: 'service_id,member_id' });
+      }
     }
 
     if (device?.id) {

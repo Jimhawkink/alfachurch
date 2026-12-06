@@ -6,10 +6,12 @@ import { Download, Save } from 'lucide-react';
 import ChurchCrudModule from '@/components/ChurchCrudModule';
 import { fetchTable, updateRecord } from '@/lib/client-api';
 import { generateChurchCode } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 
 export default function SettingsPage() {
   const [details, setDetails] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const { setTradition } = useChurchTradition();
 
   useEffect(() => {
     fetchTable('details_church', 1)
@@ -28,6 +30,7 @@ export default function SettingsPage() {
         church_name: details.church_name,
         motto: details.motto,
         denomination: details.denomination,
+        worship_tradition: details.worship_tradition || 'sabbath',
         senior_pastor: details.senior_pastor,
         phone: details.phone,
         email: details.email,
@@ -35,7 +38,10 @@ export default function SettingsPage() {
         mpesa_paybill: details.mpesa_paybill,
         mpesa_account_prefix: details.mpesa_account_prefix,
       });
-      toast.success('Church profile saved');
+      if (details.worship_tradition === 'sabbath' || details.worship_tradition === 'sunday') {
+        setTradition(details.worship_tradition);
+      }
+      toast.success('Church profile & default worship tradition saved');
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -45,11 +51,11 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+      <div className="bg-white/90 backdrop-blur-xl border border-white/95 rounded-[22px] p-6 shadow-[0_4px_24px_rgba(20,50,120,0.06)]">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Church Profile &amp; System Backup</h1>
-            <p className="text-xs text-slate-500">Configure sanctuary identity, M-Pesa Paybill, and download full _Church JSON backups</p>
+            <h1 className="text-lg font-black text-slate-900 tracking-tight">Church Profile &amp; System Backup</h1>
+            <p className="text-xs font-medium text-slate-500">Configure sanctuary identity, Sabbath/Sunday default tradition, M-Pesa Paybill, and download full _Church JSON backups</p>
           </div>
           <a
             href="/api/church/backup"
@@ -81,6 +87,31 @@ export default function SettingsPage() {
                 />
               </div>
             ))}
+            <div className="sm:col-span-2 p-4 rounded-2xl bg-[#f5f8fd] border border-blue-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-black text-slate-900">Primary Sanctuary Worship Tradition</p>
+                <p className="text-[11px] text-slate-500">Sets default Sabbath (Saturday) or Sunday sanctuary calendar across web &amp; mobile</p>
+              </div>
+              <div className="flex gap-2">
+                {[
+                  { id: 'sabbath', label: '🕯️ Sabbath Church (Saturday)', cls: 'bg-emerald-600 text-white' },
+                  { id: 'sunday', label: '⛪ Sunday Church (Sunday)', cls: 'bg-blue-600 text-white' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setDetails({ ...details, worship_tradition: opt.id })}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black border transition ${
+                      (details.worship_tradition || 'sabbath') === opt.id
+                        ? `${opt.cls} border-transparent shadow-sm`
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="sm:col-span-2 flex justify-end pt-2">
               <button
                 type="submit"
@@ -98,16 +129,28 @@ export default function SettingsPage() {
 
       <ChurchCrudModule
         title="Church Branches & Campuses"
-        subtitle="Manage satellite sanctuaries and pastors-in-charge"
+        subtitle="Manage Sabbath & Sunday satellite sanctuaries, campuses, and pastors-in-charge"
         table="branches_church"
-        searchKeys={['branch_code', 'branch_name', 'pastor_in_charge', 'location']}
+        searchKeys={['branch_code', 'branch_name', 'pastor_in_charge', 'location', 'worship_tradition']}
         beforeInsert={(rec) => ({
           ...rec,
           branch_code: rec.branch_code || generateChurchCode('BR'),
+          worship_day: rec.worship_tradition === 'sunday' ? 'Sunday' : 'Saturday',
         })}
         columns={[
           { key: 'branch_code', label: 'Code' },
           { key: 'branch_name', label: 'Branch Name', render: (r) => <span className="font-bold text-slate-900">{r.branch_name}</span> },
+          {
+            key: 'worship_tradition',
+            label: 'Tradition',
+            render: (r) => (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                r.worship_tradition === 'sunday' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'
+              }`}>
+                {r.worship_tradition === 'sunday' ? 'Sunday' : 'Sabbath'}
+              </span>
+            ),
+          },
           { key: 'pastor_in_charge', label: 'Pastor In Charge' },
           { key: 'phone', label: 'Phone' },
           { key: 'location', label: 'Location' },
@@ -115,6 +158,16 @@ export default function SettingsPage() {
         fields={[
           { name: 'branch_code', label: 'Branch Code (auto if blank)' },
           { name: 'branch_name', label: 'Branch Name', required: true },
+          {
+            name: 'worship_tradition',
+            label: 'Worship Tradition',
+            type: 'select',
+            options: [
+              { value: 'sabbath', label: 'Sabbath Church (Saturday)' },
+              { value: 'sunday', label: 'Sunday Church (Sunday)' },
+            ],
+            defaultValue: 'sabbath',
+          },
           { name: 'pastor_in_charge', label: 'Pastor In Charge' },
           { name: 'phone', label: 'Phone' },
           { name: 'email', label: 'Email' },

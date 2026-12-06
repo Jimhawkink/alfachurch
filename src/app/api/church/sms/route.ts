@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAuth, validateCsrf, auditLog } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
 import { normalizeKenyanPhone } from '@/lib/church-utils';
+import { resolveRequestTradition, insertWithTraditionFallback } from '@/lib/server-tradition';
 
 export async function POST(req: NextRequest) {
   const auth = await requireApiAuth(req, ['pastor', 'secretary', 'treasurer']);
@@ -48,18 +49,18 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = getServiceSupabase();
-    await supabase.from('message_logs_church').insert([
-      {
-        channel,
-        recipient_group: recipientGroup,
-        recipient_count: normalized.length,
-        recipient_phone: normalized.slice(0, 5).join(', '),
-        message_body: message,
-        status: providerStatus,
-        cost_kes: normalized.length * 0.8,
-        sent_by: auth.session.full_name,
-      },
-    ]);
+    const activeTradition = resolveRequestTradition(req, 'sabbath');
+    await insertWithTraditionFallback(supabase, 'message_logs_church', {
+      channel,
+      recipient_group: recipientGroup,
+      recipient_count: normalized.length,
+      recipient_phone: normalized.slice(0, 5).join(', '),
+      message_body: message,
+      status: providerStatus,
+      cost_kes: normalized.length * 0.8,
+      sent_by: auth.session.full_name,
+      worship_tradition: activeTradition === 'sunday' ? 'sunday' : 'sabbath',
+    });
 
     await auditLog({
       action: 'church_broadcast_sent',

@@ -6,8 +6,10 @@ import { Send } from 'lucide-react';
 import ChurchCrudModule from '@/components/ChurchCrudModule';
 import { apiFetch, fetchTable } from '@/lib/client-api';
 import { fmtDate } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 
 export default function CommunicationPage() {
+  const { meta } = useChurchTradition();
   const [tab, setTab] = useState<'announcements' | 'sms' | 'logs'>('announcements');
   const [group, setGroup] = useState('All Members');
   const [customPhones, setCustomPhones] = useState('');
@@ -47,17 +49,17 @@ export default function CommunicationPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-2 w-fit shadow-sm no-print">
+      <div className="bg-white/85 backdrop-blur-xl border border-white/95 rounded-[24px] p-1.5 w-fit shadow-[0_4px_24px_rgba(20,50,120,0.06)] flex flex-wrap gap-1.5 no-print">
         {[
-          ['announcements', 'Church Announcements'],
-          ['sms', 'Send Bulk SMS'],
-          ['logs', 'Broadcast Logs'],
+          ['announcements', '📣 Church Announcements'],
+          ['sms', '💬 Send Bulk SMS'],
+          ['logs', '📡 Broadcast Logs'],
         ].map(([id, label]) => (
           <button
             key={id}
             onClick={() => setTab(id as any)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-              tab === id ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            className={`px-4 py-2 rounded-full text-xs font-black transition-all ${
+              tab === id ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_4px_16px_rgba(37,99,235,0.35)]' : 'text-slate-600 hover:bg-blue-50/70'
             }`}
           >
             {label}
@@ -88,10 +90,10 @@ export default function CommunicationPage() {
       )}
 
       {tab === 'sms' && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm max-w-2xl">
-          <h2 className="text-lg font-bold text-slate-900">Bulk SMS &amp; Shepherd Broadcast</h2>
-          <p className="text-xs text-slate-500 mt-0.5 mb-5">
-            Send Sunday reminders, visitor welcome texts, or pledge updates via Africa&apos;s Talking
+        <div className="bg-white/90 backdrop-blur-xl border border-white/95 rounded-[22px] p-6 shadow-[0_4px_24px_rgba(20,50,120,0.06)] max-w-2xl">
+          <h2 className="text-base font-black text-slate-900 tracking-tight">Bulk SMS &amp; Shepherd Broadcast ({meta.label})</h2>
+          <p className="text-xs text-slate-500 font-medium mt-0.5 mb-5">
+            Send {meta.shortLabel} service reminders, visitor welcome texts, or pledge updates via Africa&apos;s Talking
           </p>
           <form onSubmit={sendBulkSms} className="space-y-4">
             <div>
@@ -118,7 +120,7 @@ export default function CommunicationPage() {
                 required
                 value={smsBody}
                 onChange={(e) => setSmsBody(e.target.value)}
-                placeholder="Shalom! Join us this Sunday at 9:30 AM at Alpha Grace Sanctuary..."
+                placeholder={meta.smsPlaceholder}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
               />
             </div>

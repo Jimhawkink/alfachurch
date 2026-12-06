@@ -8,9 +8,11 @@ import {
 } from 'lucide-react';
 import { apiFetch, insertRecord, updateRecord } from '@/lib/client-api';
 import { fmtKES, fmtDate } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 
 export interface MemberFormData {
   id?: number;
+  worship_tradition?: string;
   member_number: string;
   first_name: string;
   last_name: string;
@@ -85,6 +87,7 @@ export function MemberFormModal({
   ministries: any[];
   onSaved: () => Promise<void>;
 }) {
+  const { scopedTradition } = useChurchTradition();
   const [tab, setTab] = useState<0 | 1 | 2>(0);
   const [form, setForm] = useState<MemberFormData>({ ...EMPTY_MEMBER });
   const [saving, setSaving] = useState(false);
@@ -96,14 +99,15 @@ export function MemberFormModal({
       setForm({
         ...EMPTY_MEMBER,
         ...initialData,
+        worship_tradition: initialData.worship_tradition || scopedTradition,
         family_id: initialData.family_id ? String(initialData.family_id) : '',
         cell_group_id: initialData.cell_group_id ? String(initialData.cell_group_id) : '',
         primary_ministry_id: initialData.primary_ministry_id ? String(initialData.primary_ministry_id) : '',
       });
     } else {
-      setForm({ ...EMPTY_MEMBER, member_number: nextMemberNumber });
+      setForm({ ...EMPTY_MEMBER, member_number: nextMemberNumber, worship_tradition: scopedTradition });
     }
-  }, [open, initialData, nextMemberNumber]);
+  }, [open, initialData, nextMemberNumber, scopedTradition]);
 
   if (!open) return null;
 
@@ -144,6 +148,7 @@ export function MemberFormModal({
         emergency_contact_phone: form.emergency_contact_phone.trim() || null,
         joined_date: form.joined_date || new Date().toISOString().slice(0, 10),
         notes: form.notes.trim() || null,
+        worship_tradition: form.worship_tradition || scopedTradition,
       };
       if (isEdit && form.id) {
         await updateRecord('members_church', form.id, payload);
@@ -318,6 +323,26 @@ export function MemberFormModal({
 
           {tab === 1 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1.5">Congregation Tradition</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'sabbath', label: '🕯️ Sabbath Church (Saturday)', cls: 'border-emerald-500 bg-emerald-50 text-emerald-900' },
+                    { id: 'sunday', label: '⛪ Sunday Church (Sunday)', cls: 'border-blue-500 bg-blue-50 text-blue-900' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => set('worship_tradition', opt.id)}
+                      className={`py-2 px-3 rounded-xl border text-xs font-black transition ${
+                        (form.worship_tradition || scopedTradition) === opt.id ? opt.cls : 'border-slate-200 bg-slate-50 text-slate-600'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 uppercase mb-1">Membership Status</label>
                 <select
@@ -725,6 +750,7 @@ export function MemberBulkSmsModal({
   onClose: () => void;
   recipients: any[];
 }) {
+  const { meta } = useChurchTradition();
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -773,7 +799,7 @@ export function MemberBulkSmsModal({
             required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Shalom! Reminder for Sunday Service at 9:30 AM..."
+            placeholder={meta.smsPlaceholder}
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500 outline-none"
           />
           <div className="flex justify-end gap-2">

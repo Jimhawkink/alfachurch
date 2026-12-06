@@ -2,6 +2,43 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAuth } from '@/lib/auth';
 import { getServiceSupabase } from '@/lib/supabase';
+import { filterRowsByTradition, normalizeTradition, ScopedTradition } from '@/lib/tradition';
+import { resolveRequestTradition } from '@/lib/server-tradition';
+
+function summarizeTradition(
+  tradition: ScopedTradition,
+  allMembers: any[],
+  allVisitors: any[],
+  allServices: any[],
+  allGiving: any[],
+  allExpenses: any[],
+  defaultTradition: ScopedTradition,
+  monthKey: string
+) {
+  const mem = filterRowsByTradition(allMembers, tradition, defaultTradition);
+  const vis = filterRowsByTradition(allVisitors, tradition, defaultTradition);
+  const svc = filterRowsByTradition(allServices, tradition, defaultTradition);
+  const giv = filterRowsByTradition(allGiving, tradition, defaultTradition);
+  const exp = filterRowsByTradition(allExpenses, tradition, defaultTradition);
+
+  const totalGiving = giv.reduce((s: number, g: any) => s + Number(g.amount || 0), 0);
+  const monthlyGiving = giv
+    .filter((g: any) => String(g.giving_date || '').startsWith(monthKey))
+    .reduce((s: number, g: any) => s + Number(g.amount || 0), 0);
+  const totalExpenses = exp.reduce((s: number, e: any) => s + Number(e.amount || 0), 0);
+
+  return {
+    membersCount: mem.length,
+    visitorsCount: vis.length,
+    servicesCount: svc.length,
+    latestAttendance: svc[0]?.total_attendance || 0,
+    latestServiceName: svc[0]?.service_name || (tradition === 'sabbath' ? 'No Sabbath service yet' : 'No Sunday service yet'),
+    monthlyGiving,
+    totalGiving,
+    totalExpenses,
+    netSurplus: totalGiving - totalExpenses,
+  };
+}
 
 export async function GET(req: NextRequest) {
   const auth = await requireApiAuth(req);
@@ -25,40 +62,74 @@ export async function GET(req: NextRequest) {
       welfareRes,
       rosterRes,
       assetsRes,
+      branchesRes,
     ] = await Promise.all([
-      supabase.from('members_church').select('id, gender, membership_status, membership_type, baptism_status, joined_date'),
-      supabase.from('visitors_church').select('*').order('visit_date', { ascending: false }).limit(150),
-      supabase.from('services_church').select('*').order('service_date', { ascending: false }).limit(24),
-      supabase.from('tithes_offerings_church').select('*').order('giving_date', { ascending: false }).limit(500),
-      supabase.from('pledges_church').select('*').order('created_at', { ascending: false }).limit(100),
-      supabase.from('expenses_church').select('*').order('expense_date', { ascending: false }).limit(200),
-      supabase.from('prayer_requests_church').select('*').order('created_at', { ascending: false }).limit(40),
-      supabase.from('events_church').select('*').gte('start_datetime', new Date(Date.now() - 86400000).toISOString()).order('start_datetime', { ascending: true }).limit(10),
-      supabase.from('ministries_church').select('id, ministry_name, category, leader_name, budget_allocation').eq('is_active', true),
-      supabase.from('cell_groups_church').select('id, cell_name, zone, meeting_day, leader_name').eq('is_active', true),
+      supabase.from('members_church').select('*'),
+      supabase.from('visitors_church').select('*').order('visit_date', { ascending: false }).limit(250),
+      supabase.from('services_church').select('*').order('service_date', { ascending: false }).limit(60),
+      supabase.from('tithes_offerings_church').select('*').order('giving_date', { ascending: false }).limit(700),
+      supabase.from('pledges_church').select('*').order('created_at', { ascending: false }).limit(200),
+      supabase.from('expenses_church').select('*').order('expense_date', { ascending: false }).limit(300),
+      supabase.from('prayer_requests_church').select('*').order('created_at', { ascending: false }).limit(80),
+      supabase.from('events_church').select('*').gte('start_datetime', new Date(Date.now() - 86400000).toISOString()).order('start_datetime', { ascending: true }).limit(25),
+      supabase.from('ministries_church').select('*').eq('is_active', true),
+      supabase.from('cell_groups_church').select('*').eq('is_active', true),
       supabase.from('details_church').select('*').eq('id', 1).single(),
-      supabase.from('welfare_benevolence_church').select('*').order('created_at', { ascending: false }).limit(50),
-      supabase.from('volunteers_roster_church').select('*').order('service_date', { ascending: false }).limit(20),
+      supabase.from('welfare_benevolence_church').select('*').order('created_at', { ascending: false }).limit(100),
+      supabase.from('volunteers_roster_church').select('*').order('service_date', { ascending: false }).limit(50),
       supabase.from('assets_church').select('id, current_value, condition'),
+      supabase.from('branches_church').select('*').eq('is_active', true),
     ]);
 
-    const members = membersRes.data || [];
-    const visitors = visitorsRes.data || [];
-    const services = servicesRes.data || [];
-    const giving = givingRes.data || [];
-    const pledges = pledgesRes.data || [];
-    const expenses = expensesRes.data || [];
-    const prayers = prayersRes.data || [];
-    const events = eventsRes.data || [];
-    const ministries = ministriesRes.data || [];
-    const cells = cellsRes.data || [];
-    const welfare = welfareRes.data || [];
+    const details = detailsRes.data || null;
+    const defaultChurchTradition: ScopedTradition =
+      normalizeTradition(details?.worship_tradition, 'sabbath') === 'sunday' ? 'sunday' : 'sabbath';
+
+    const requested = resolveRequestTradition(req, defaultChurchTradition);
+
+    const allMembers = membersRes.data || [];
+    const allVisitors = visitorsRes.data || [];
+    const allServices = servicesRes.data || [];
+    const allGiving = givingRes.data || [];
+    const allPledges = pledgesRes.data || [];
+    const allExpenses = expensesRes.data || [];
+    const allPrayers = prayersRes.data || [];
+    const allEvents = eventsRes.data || [];
+    const allMinistries = ministriesRes.data || [];
+    const allCells = cellsRes.data || [];
+    const allWelfare = welfareRes.data || [];
+    const allRoster = rosterRes.data || [];
     const assets = assetsRes.data || [];
+    const branches = branchesRes.data || [];
+
+    const schemaSeparated =
+      (details && 'worship_tradition' in details) ||
+      allServices.some((r: any) => 'worship_tradition' in r) ||
+      allMembers.some((r: any) => 'worship_tradition' in r) ||
+      branches.some((r: any) => 'worship_tradition' in r);
 
     const now = new Date();
     const thisMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonthKey = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const comparison = {
+      sabbath: summarizeTradition('sabbath', allMembers, allVisitors, allServices, allGiving, allExpenses, defaultChurchTradition, thisMonthKey),
+      sunday: summarizeTradition('sunday', allMembers, allVisitors, allServices, allGiving, allExpenses, defaultChurchTradition, thisMonthKey),
+    };
+
+    const members = filterRowsByTradition(allMembers, requested, defaultChurchTradition);
+    const visitors = filterRowsByTradition(allVisitors, requested, defaultChurchTradition);
+    const services = filterRowsByTradition(allServices, requested, defaultChurchTradition);
+    const giving = filterRowsByTradition(allGiving, requested, defaultChurchTradition);
+    const pledges = filterRowsByTradition(allPledges, requested, defaultChurchTradition);
+    const expenses = filterRowsByTradition(allExpenses, requested, defaultChurchTradition);
+    const prayers = filterRowsByTradition(allPrayers, requested, defaultChurchTradition);
+    const events = filterRowsByTradition(allEvents, requested, defaultChurchTradition);
+    const ministries = filterRowsByTradition(allMinistries, requested, defaultChurchTradition);
+    const cells = filterRowsByTradition(allCells, requested, defaultChurchTradition);
+    const welfare = filterRowsByTradition(allWelfare, requested, defaultChurchTradition);
+    const roster = filterRowsByTradition(allRoster, requested, defaultChurchTradition);
 
     const totalGivingAll = giving.reduce((s: number, g: any) => s + Number(g.amount || 0), 0);
     const monthlyGiving = giving
@@ -80,7 +151,7 @@ export async function GET(req: NextRequest) {
       .reduce((s: number, w: any) => s + Number(w.amount_disbursed || 0), 0);
     const totalAssetsValue = assets.reduce((s: number, a: any) => s + Number(a.current_value || 0), 0);
 
-    // 12-month Stewardship + Attendance trend
+    // 12-month Stewardship + Attendance trend (tradition-scoped)
     const monthlyTrend: { label: string; giving: number; expenses: number; net: number; attendance: number }[] = [];
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -99,7 +170,6 @@ export async function GET(req: NextRequest) {
       monthlyTrend.push({ label, giving: gSum, expenses: eSum, net: gSum - eSum, attendance: avgAtt });
     }
 
-    // Giving breakdown by category & payment method
     const byTypeMap: Record<string, number> = {};
     const byMethodMap: Record<string, number> = {};
     for (const g of giving) {
@@ -109,7 +179,6 @@ export async function GET(req: NextRequest) {
       byMethodMap[m] = (byMethodMap[m] || 0) + Number(g.amount || 0);
     }
 
-    // Service linear series (oldest -> newest for clean left-to-right chart)
     const serviceSeries = [...services]
       .slice(0, 10)
       .reverse()
@@ -125,7 +194,6 @@ export async function GET(req: NextRequest) {
         salvations: Number(s.salvations_count || 0),
       }));
 
-    // Visitor follow-up funnel
     const funnelStages = ['New', 'Contacted', 'Visited', 'Discipleship', 'Integrated'];
     const visitorFunnel = funnelStages.map((stage) => ({
       stage,
@@ -138,7 +206,12 @@ export async function GET(req: NextRequest) {
     const totalSalvations = services.reduce((s: number, sv: any) => s + Number(sv.salvations_count || 0), 0);
 
     return NextResponse.json({
-      church: detailsRes.data || null,
+      church: details,
+      branches,
+      activeTradition: requested,
+      defaultChurchTradition,
+      schemaSeparated,
+      comparison,
       kpis: {
         totalMembers: members.length,
         activeMembers: members.filter((m: any) => m.membership_status === 'Active').length,
@@ -152,7 +225,7 @@ export async function GET(req: NextRequest) {
         integratedVisitors: visitors.filter((v: any) => v.follow_up_status === 'Integrated').length,
         latestAttendance: latestService?.total_attendance || 0,
         prevAttendance: prevService?.total_attendance || 0,
-        latestServiceName: latestService?.service_name || 'No service logged',
+        latestServiceName: latestService?.service_name || (requested === 'sabbath' ? 'No Sabbath service logged' : requested === 'sunday' ? 'No Sunday service logged' : 'No service logged'),
         latestSalvations: latestService?.salvations_count || 0,
         totalSalvations,
         monthlyGiving,
@@ -189,7 +262,7 @@ export async function GET(req: NextRequest) {
       upcomingEvents: events,
       ministries,
       cells,
-      roster: rosterRes.data || [],
+      roster,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Dashboard query failed' }, { status: 500 });

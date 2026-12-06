@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, fetchTable, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
 import { fmtDate } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 import {
   ServiceFormModal,
   BiometricEnrollModal,
@@ -20,6 +21,7 @@ import {
 type AttTab = 'kiosk' | 'services' | 'register' | 'biometric' | 'kids';
 
 export default function UltraAttendancePage() {
+  const { tradition, meta, switchVersion } = useChurchTradition();
   const [services, setServices] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
   const [members, setMembers] = useState<any[]>([]);
@@ -97,13 +99,14 @@ export default function UltraAttendancePage() {
       setDevices(dev);
       setBioLogs(logs);
       setKids(kd);
-      if (sv[0] && !activeServiceId) setActiveServiceId(String(sv[0].id));
-      if (isRefresh) toast.success('Attendance & Biometrics synced');
+      if (sv[0]) setActiveServiceId((prev) => (sv.some((x: any) => String(x.id) === prev) ? prev : String(sv[0].id)));
+      else setActiveServiceId('');
+      if (isRefresh) toast.success(`${meta.label} attendance & biometrics synced`);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeServiceId]);
+  }, [meta.label, tradition, switchVersion]);
 
   useEffect(() => {
     loadAll();
@@ -420,7 +423,7 @@ export default function UltraAttendancePage() {
           { key: 'services', label: `Services & Headcount (${services.length})`, emoji: '📊' },
           { key: 'register', label: `Member Check-Ins (${attendance.length})`, emoji: '✅' },
           { key: 'biometric', label: `Devices & Enrollments (${enrollments.length})`, emoji: '🔐' },
-          { key: 'kids', label: `Sunday School Safety (${kids.length})`, emoji: '🧸' },
+          { key: 'kids', label: `${meta.childrenProgramLabel} (${kids.length})`, emoji: '🧸' },
         ].map((t) => (
           <button
             key={t.key}
@@ -593,8 +596,8 @@ export default function UltraAttendancePage() {
                 <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search service, preacher..." className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold" />
               </div>
               <select value={filterType} onChange={(e) => { setFilterType(e.target.value); setPage(1); }} className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white">
-                <option value="">All Service Types</option>
-                {['Sunday Service', 'Midweek', 'Youth', 'Kesha/Vigil', 'Revival', 'Special'].map((t) => <option key={t}>{t}</option>)}
+                <option value="">All {meta.shortLabel} Service Types</option>
+                {meta.serviceTypes.map((t) => <option key={t}>{t}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -781,12 +784,12 @@ export default function UltraAttendancePage() {
       )}
 
       {/* ══════════════════════════════════════════════════
-          TAB 5: SUNDAY SCHOOL SAFETY
+          TAB 5: SABBATH / SUNDAY CHILDREN SAFETY
       ══════════════════════════════════════════════════ */}
       {activeTab === 'kids' && (
         <div className="bg-white/95 rounded-[22px] border border-white shadow-[0_4px_24px_rgba(20,50,120,0.06)] overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="text-sm font-black text-slate-900">Sunday School Child Safety Tags</h3>
+            <h3 className="text-sm font-black text-slate-900">{meta.childrenProgramLabel} Tags</h3>
             <button onClick={() => setKidsModalOpen(true)} className="px-3.5 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold">+ Check In Child</button>
           </div>
           <div className="overflow-x-auto">

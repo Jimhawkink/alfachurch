@@ -3,12 +3,15 @@
 import React from 'react';
 import ChurchCrudModule from '@/components/ChurchCrudModule';
 import { fmtDate } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 
 export default function VisitorsPage() {
+  const { meta } = useChurchTradition();
+
   return (
     <ChurchCrudModule
       title="First-Timers & Visitor Follow-Up"
-      subtitle="Track Sunday visitors, assign follow-up deacons, and shepherd guests into full membership"
+      subtitle={meta.visitorSubtitle}
       table="visitors_church"
       searchKeys={['full_name', 'phone', 'residence', 'assigned_to', 'invited_by']}
       filterField={{
@@ -51,7 +54,7 @@ export default function VisitorsPage() {
         { name: 'gender', label: 'Gender', type: 'select', options: ['Male', 'Female'], defaultValue: 'Male' },
         { name: 'age_group', label: 'Age Group', type: 'select', options: ['Child', 'Youth', 'Young Adult', 'Adult', 'Senior'], defaultValue: 'Adult' },
         { name: 'residence', label: 'Residence / Area' },
-        { name: 'service_attended', label: 'Service Attended', defaultValue: 'Sunday Main Service' },
+        { name: 'service_attended', label: 'Service Attended', defaultValue: meta.defaultServiceName },
         { name: 'visit_date', label: 'Visit Date', type: 'date', defaultValue: new Date().toISOString().slice(0, 10) },
         { name: 'invited_by', label: 'Invited By' },
         { name: 'assigned_to', label: 'Assigned Pastor / Deacon' },

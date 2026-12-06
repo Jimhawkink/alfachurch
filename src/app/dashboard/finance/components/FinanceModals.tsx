@@ -127,6 +127,7 @@ const PAYMENT_RAILS = [
 const EXPENSE_TEMPLATES = [
   { label: 'Kenya Power', category: 'Utilities', payee: 'Kenya Power PLC', description: 'Sanctuary Electricity Token / Monthly Bill', payment_method: 'M-Pesa', amount: '12500' },
   { label: 'Sound & Cables', category: 'Sound/Media', payee: 'AudioPro Nairobi', description: 'Sanctuary Sound System Cables & Batteries', payment_method: 'M-Pesa', amount: '4500' },
+  { label: 'Sabbath Hospitality', category: 'Hospitality', payee: 'Naivas Supermarket', description: 'Sabbath Fellowship Meal, Water & Visitor Hospitality', payment_method: 'Cash', amount: '3500' },
   { label: 'Sunday Hospitality', category: 'Hospitality', payee: 'Naivas Supermarket', description: 'Sunday Fellowship Tea, Cups & Guest Catering', payment_method: 'Cash', amount: '3200' },
   { label: 'Pastor Fuel', category: 'Transport', payee: 'TotalEnergies Station', description: 'Pastoral Visitation & Missions Fuel', payment_method: 'M-Pesa', amount: '5000' },
   { label: 'Missions Grant', category: 'Missions', payee: 'Outreach Team', description: 'Weekend Evangelism & Rural Church Support', payment_method: 'Bank Transfer', amount: '15000' },

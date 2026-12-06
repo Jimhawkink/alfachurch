@@ -9,9 +9,11 @@ import {
   DollarSign, Target, Wallet, Heart, BookOpen, Calendar, MessageSquare,
   Box, Shield, Settings, LogOut, Menu, X, Maximize2, Minimize2, Plus,
   ChevronLeft, ChevronRight, ChevronDown, Search, Bell, User, Key,
-  CreditCard, FileText,
+  CreditCard, FileText, Sun, Sparkles, Layers,
 } from 'lucide-react';
 import { canRoleAccessModule } from '@/lib/church-utils';
+import { ChurchTraditionProvider, useChurchTradition } from '@/components/ChurchTraditionContext';
+import { ChurchTradition } from '@/lib/tradition';
 
 const MENU_GROUPS = [
   {
@@ -72,8 +74,17 @@ const MENU_GROUPS = [
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <ChurchTraditionProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </ChurchTraditionProvider>
+  );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { tradition, setTradition, meta } = useChurchTradition();
   const [user, setUser] = useState<any>(null);
   const [mounted, setMounted] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -226,7 +237,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       className="min-h-screen flex text-slate-800 max-w-full [overflow-x:clip]"
       style={{
         background: 'linear-gradient(180deg, #e7f1fd 0%, #eef5fe 45%, #f4f8ff 100%)',
-        fontFamily: "'Inter', 'Outfit', system-ui, -apple-system, sans-serif",
+        fontFamily: "'Outfit', 'Inter', system-ui, -apple-system, sans-serif",
       }}
     >
       {pageLoading && (
@@ -275,8 +286,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <h1 className="font-black tracking-tight leading-tight text-white text-[13px] truncate">
                 Alpha<span className="text-emerald-400">Church</span>
               </h1>
-              <p className="text-[8px] text-emerald-300/80 font-bold tracking-widest uppercase mt-0.5">
-                Intelligence Suite
+              <p className="text-[8.5px] text-emerald-300/90 font-bold tracking-widest uppercase mt-0.5 truncate">
+                {tradition === 'sabbath' ? '🕯️ Sabbath Sanctuary' : tradition === 'sunday' ? '⛪ Sunday Sanctuary' : '🌐 Sabbath + Sunday'}
               </p>
             </div>
           )}
@@ -311,6 +322,37 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 space-y-0.5">
+          {!sidebarCollapsed && (
+            <div className="mb-2.5 px-1">
+              <div className="p-1 rounded-xl bg-white/5 border border-white/10 grid grid-cols-3 gap-1">
+                {([
+                  { id: 'sabbath', label: 'Sabbath' },
+                  { id: 'sunday', label: 'Sunday' },
+                  { id: 'all', label: 'Both' },
+                ] as { id: ChurchTradition; label: string }[]).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setTradition(opt.id);
+                      toast.success(`Switched to ${opt.id === 'sabbath' ? 'Sabbath Church' : opt.id === 'sunday' ? 'Sunday Church' : 'Combined Both'}`);
+                    }}
+                    className={`py-1 rounded-lg text-[10px] font-black transition-all ${
+                      tradition === opt.id
+                        ? opt.id === 'sabbath'
+                          ? 'bg-emerald-500 text-white shadow'
+                          : opt.id === 'sunday'
+                            ? 'bg-blue-500 text-white shadow'
+                            : 'bg-indigo-500 text-white shadow'
+                        : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {filteredGroups.map((group) => {
             const isExpanded = expandedGroups[group.name];
             const GroupIcon = group.icon;
@@ -514,8 +556,37 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
               </div>
 
-              {/* Right Controls Exact Order: Maximise -> Bell -> Settings -> Divider -> + New Action -> User Pill */}
+              {/* Right Controls Exact Order: Tradition Pill -> Maximise -> Bell -> Settings -> Divider -> + New Action -> User Pill */}
               <div ref={navDropdownRef} className="flex items-center gap-2">
+                <div
+                  className="hidden xl:flex items-center bg-[#f1f6fd] border border-slate-200/90 rounded-full p-0.5 shadow-inner"
+                  title={`Active Sanctuary Tradition: ${meta.label} (${meta.worshipDay})`}
+                >
+                  {([
+                    { id: 'sabbath', label: 'Sabbath', icon: Sparkles, activeCls: 'bg-emerald-600 text-white shadow-sm' },
+                    { id: 'sunday', label: 'Sunday', icon: Sun, activeCls: 'bg-blue-600 text-white shadow-sm' },
+                    { id: 'all', label: 'Both', icon: Layers, activeCls: 'bg-indigo-600 text-white shadow-sm' },
+                  ] as const).map((item) => {
+                    const TIcon = item.icon;
+                    const active = tradition === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTradition(item.id);
+                          toast.success(`Switched to ${item.id === 'sabbath' ? 'Sabbath Church' : item.id === 'sunday' ? 'Sunday Church' : 'Combined Sabbath + Sunday'}`);
+                        }}
+                        className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-all ${
+                          active ? item.activeCls : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <TIcon size={11} />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   onClick={toggleFullscreen}

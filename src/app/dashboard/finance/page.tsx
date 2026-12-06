@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { fetchTable, updateRecord, deleteRecord, exportCsv } from '@/lib/client-api';
 import { fmtKES, fmtDate, calculateKenyaPayroll } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 import {
   ExpenseVoucherModal,
   WelfareCaseModal,
@@ -24,6 +25,7 @@ const fmtShort = (n: number) =>
   n >= 1_000_000 ? `KES ${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `KES ${(n / 1000).toFixed(0)}K` : `KES ${n || 0}`;
 
 export default function UltraFinancePage() {
+  const { tradition, meta, switchVersion } = useChurchTradition();
   const [giving, setGiving] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
   const [welfare, setWelfare] = useState<any[]>([]);
@@ -73,12 +75,12 @@ export default function UltraFinancePage() {
       setWelfare(wl);
       setStaff(st);
       setPayroll(pr);
-      if (isRefresh) toast.success('Finance & Payroll ledger synced');
+      if (isRefresh) toast.success(`${meta.label} ledger synced`);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [meta.label, tradition, switchVersion]);
 
   useEffect(() => {
     loadAll();

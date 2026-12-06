@@ -9,22 +9,22 @@ export default function PledgesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 bg-white border border-slate-200 rounded-2xl p-2 w-fit shadow-sm no-print">
+      <div className="bg-white/85 backdrop-blur-xl border border-white/95 rounded-[24px] p-1.5 w-fit shadow-[0_4px_24px_rgba(20,50,120,0.06)] flex flex-wrap gap-1.5 no-print">
         <button
           onClick={() => setTab('pledges')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-            tab === 'pledges' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`px-4 py-2 rounded-full text-xs font-black transition-all ${
+            tab === 'pledges' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_4px_16px_rgba(37,99,235,0.35)]' : 'text-slate-600 hover:bg-blue-50/70'
           }`}
         >
-          Campaign Pledges
+          🏛️ Campaign Pledges
         </button>
         <button
           onClick={() => setTab('payments')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-            tab === 'payments' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`px-4 py-2 rounded-full text-xs font-black transition-all ${
+            tab === 'payments' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_4px_16px_rgba(37,99,235,0.35)]' : 'text-slate-600 hover:bg-blue-50/70'
           }`}
         >
-          Pledge Installments
+          💳 Pledge Installments
         </button>
       </div>
 

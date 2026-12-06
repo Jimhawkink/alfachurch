@@ -3,28 +3,30 @@
 import React, { useState } from 'react';
 import ChurchCrudModule from '@/components/ChurchCrudModule';
 import { fmtDate, fmtKES, generateChurchCode } from '@/lib/church-utils';
+import { useChurchTradition } from '@/components/ChurchTraditionContext';
 
 export default function MinistriesPage() {
   const [tab, setTab] = useState<'ministries' | 'roster'>('ministries');
+  const { meta } = useChurchTradition();
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 bg-white border border-slate-200 rounded-2xl p-2 w-fit shadow-sm no-print">
+      <div className="bg-white/85 backdrop-blur-xl border border-white/95 rounded-[24px] p-1.5 w-fit shadow-[0_4px_24px_rgba(20,50,120,0.06)] flex flex-wrap gap-1.5 no-print">
         <button
           onClick={() => setTab('ministries')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-            tab === 'ministries' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`px-4 py-2 rounded-full text-xs font-black transition-all ${
+            tab === 'ministries' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_4px_16px_rgba(37,99,235,0.35)]' : 'text-slate-600 hover:bg-blue-50/70'
           }`}
         >
-          Ministries &amp; Departments
+          🤝 Ministries &amp; Departments
         </button>
         <button
           onClick={() => setTab('roster')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
-            tab === 'roster' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`px-4 py-2 rounded-full text-xs font-black transition-all ${
+            tab === 'roster' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-[0_4px_16px_rgba(37,99,235,0.35)]' : 'text-slate-600 hover:bg-blue-50/70'
           }`}
         >
-          Sunday Duty Roster
+          📋 {meta.dutyRosterLabel}
         </button>
       </div>
 
@@ -59,8 +61,8 @@ export default function MinistriesPage() {
         />
       ) : (
         <ChurchCrudModule
-          title="Volunteer & Service Duty Roster"
-          subtitle="Schedule worship leaders, ushers, sound engineers, cameras, and Sunday school teachers"
+          title={meta.dutyRosterLabel}
+          subtitle="Schedule elders, worship leaders, ushers, sound engineers, cameras, and children ministry teachers"
           table="volunteers_roster_church"
           searchKeys={['volunteer_name', 'duty_role', 'ministry_name', 'service_name']}
           filterField={{
@@ -78,9 +80,9 @@ export default function MinistriesPage() {
           ]}
           fields={[
             { name: 'service_date', label: 'Service Date', type: 'date', required: true, defaultValue: new Date().toISOString().slice(0, 10) },
-            { name: 'service_name', label: 'Service Name', defaultValue: 'Sunday Main Service', required: true },
+            { name: 'service_name', label: 'Service Name', defaultValue: meta.defaultServiceName, required: true },
             { name: 'volunteer_name', label: 'Volunteer Name', required: true },
-            { name: 'duty_role', label: 'Duty Role', type: 'select', options: ['Worship Lead', 'Usher', 'Sound Engineer', 'Camera / Livestream', 'Intercessor', 'Sunday School Teacher', 'Protocol / Security'], defaultValue: 'Usher' },
+            { name: 'duty_role', label: 'Duty Role', type: 'select', options: meta.dutyRoles, defaultValue: meta.dutyRoles[0] },
             { name: 'ministry_name', label: 'Ministry / Department' },
             { name: 'status', label: 'Status', type: 'select', options: ['Scheduled', 'Confirmed', 'Completed', 'Declined'], defaultValue: 'Scheduled' },
             { name: 'notes', label: 'Notes', type: 'textarea', colSpan: 2 },
