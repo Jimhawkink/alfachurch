@@ -13,6 +13,7 @@ import { ChurchTradition, TRADITION_META } from '@/lib/tradition';
 import { getActiveTradition, setActiveTradition } from '@/lib/client-api';
 import { AlphaChurchBrandIcon, AlphaChurchSecureMark } from '@/components/AlphaChurchBrandIcon';
 import { ChurchBottomTaskbar } from '@/components/ChurchBottomTaskbar';
+import { SanctuaryWorshipBackdrop } from '@/components/SanctuaryWorshipBackdrop';
 
 const HERO_BULLETS = [
   'Sabbath & Sunday Worship Calendars',
@@ -128,83 +129,7 @@ export default function ChurchLoginPage() {
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col justify-between bg-[#071426] text-white relative">
       {/* Main Full-Viewport Sanctuary Showcase & Sign-In Workspace */}
       <main className="relative flex-1 flex items-center overflow-hidden">
-        {/* Background Illuminated Sanctuary Artwork on Center-Right + Seamless Dark Gradient Blend */}
-        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
-          <img
-            src="/sanctuary-hero-bg.jpg"
-            alt="AlphaChurch Illuminated Sanctuary"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-            className="hidden md:block absolute right-[6%] lg:right-[12%] top-0 h-full w-[68%] object-cover object-center opacity-90"
-          />
-          {/* Smooth Obsidian Dark Gradient Scrim */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #071426 0%, #071426 28%, rgba(7,20,38,0.68) 46%, rgba(7,20,38,0.18) 68%, rgba(7,20,38,0.88) 92%, #071426 100%)',
-            }}
-          />
-
-          {/* Signature Emerald & Amber Gold Curved Foreground Ribbon Swoosh */}
-          <svg
-            viewBox="0 0 1440 820"
-            preserveAspectRatio="xMidYMid slice"
-            className="hidden lg:block absolute inset-0 w-full h-full"
-          >
-            <defs>
-              <linearGradient id="churchEmeraldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="55%" stopColor="#059669" />
-                <stop offset="100%" stopColor="#22c55e" />
-              </linearGradient>
-              <linearGradient id="churchGoldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fbbf24" />
-                <stop offset="100%" stopColor="#d97706" />
-              </linearGradient>
-              <path id="churchRibbonCurvePath" d="M 415 565 Q 690 735 1030 615" />
-            </defs>
-
-            {/* Outer Amber Gold Ring Arc */}
-            <path
-              d="M 555 -30 C 375 215, 360 545, 585 730 C 785 885, 1110 790, 1230 560"
-              fill="none"
-              stroke="url(#churchGoldSwoosh)"
-              strokeWidth="22"
-              strokeLinecap="round"
-              opacity="0.92"
-            />
-            {/* Inner Bold Emerald Ribbon Arc */}
-            <path
-              d="M 595 -40 C 390 225, 395 570, 645 710 C 865 835, 1165 710, 1240 430"
-              fill="none"
-              stroke="url(#churchEmeraldSwoosh)"
-              strokeWidth="36"
-              strokeLinecap="round"
-              opacity="0.96"
-            />
-            {/* Highlight Specular Edge */}
-            <path
-              d="M 595 -40 C 390 225, 395 570, 645 710 C 865 835, 1165 710, 1240 430"
-              fill="none"
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-            <text
-              fill="#ffffff"
-              fontSize="20"
-              fontWeight="800"
-              letterSpacing="0.5"
-              fontFamily="Outfit, Inter, Segoe UI, sans-serif"
-            >
-              <textPath href="#churchRibbonCurvePath" startOffset="12%">
-                Shepherd in Truth &amp; Grow with AlphaChurch
-              </textPath>
-            </text>
-          </svg>
-        </div>
+        <SanctuaryWorshipBackdrop ribbonText="Shepherd in Truth & Grow with AlphaChurch" />
 
         {/* Content Container: Hero Showcase Left + Crisp White Sign-In Card Right */}
         <div className="relative z-20 max-w-7xl w-full mx-auto px-5 sm:px-8 lg:px-10 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">

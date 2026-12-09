@@ -12,6 +12,7 @@ import { getActiveTradition } from '@/lib/client-api';
 import { TRADITION_META } from '@/lib/tradition';
 import { AlphaChurchBrandIcon, AlphaChurchSecureMark } from '@/components/AlphaChurchBrandIcon';
 import { ChurchBottomTaskbar } from '@/components/ChurchBottomTaskbar';
+import { SanctuaryWorshipBackdrop } from '@/components/SanctuaryWorshipBackdrop';
 
 const PORTAL_BULLETS = [
   'Personal Tithes & Giving Receipts',
@@ -72,70 +73,7 @@ export default function MemberPortalLoginPage() {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col justify-between bg-[#071426] text-white relative">
       <main className="relative flex-1 flex items-center overflow-hidden">
-        {/* Background Sanctuary Artwork + Gradient Blend */}
-        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
-          <img
-            src="/sanctuary-hero-bg.jpg"
-            alt="AlphaChurch Sanctuary"
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-            className="hidden md:block absolute right-[6%] lg:right-[12%] top-0 h-full w-[68%] object-cover object-center opacity-90"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #071426 0%, #071426 28%, rgba(7,20,38,0.68) 46%, rgba(7,20,38,0.18) 68%, rgba(7,20,38,0.88) 92%, #071426 100%)',
-            }}
-          />
-
-          <svg
-            viewBox="0 0 1440 820"
-            preserveAspectRatio="xMidYMid slice"
-            className="hidden lg:block absolute inset-0 w-full h-full"
-          >
-            <defs>
-              <linearGradient id="portalEmeraldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#10b981" />
-                <stop offset="55%" stopColor="#059669" />
-                <stop offset="100%" stopColor="#22c55e" />
-              </linearGradient>
-              <linearGradient id="portalGoldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fbbf24" />
-                <stop offset="100%" stopColor="#d97706" />
-              </linearGradient>
-              <path id="portalRibbonPath" d="M 415 565 Q 690 735 1030 615" />
-            </defs>
-            <path
-              d="M 555 -30 C 375 215, 360 545, 585 730 C 785 885, 1110 790, 1230 560"
-              fill="none"
-              stroke="url(#portalGoldSwoosh)"
-              strokeWidth="22"
-              strokeLinecap="round"
-              opacity="0.92"
-            />
-            <path
-              d="M 595 -40 C 390 225, 395 570, 645 710 C 865 835, 1165 710, 1240 430"
-              fill="none"
-              stroke="url(#portalEmeraldSwoosh)"
-              strokeWidth="36"
-              strokeLinecap="round"
-              opacity="0.96"
-            />
-            <text
-              fill="#ffffff"
-              fontSize="20"
-              fontWeight="800"
-              letterSpacing="0.5"
-              fontFamily="Outfit, Inter, Segoe UI, sans-serif"
-            >
-              <textPath href="#portalRibbonPath" startOffset="12%">
-                Stay Connected in Fellowship · AlphaChurch
-              </textPath>
-            </text>
-          </svg>
-        </div>
+        <SanctuaryWorshipBackdrop ribbonText="Stay Connected in Fellowship · AlphaChurch" />
 
         {/* Content Split */}
         <div className="relative z-20 max-w-7xl w-full mx-auto px-5 sm:px-8 lg:px-10 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
