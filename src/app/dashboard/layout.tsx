@@ -14,6 +14,7 @@ import {
 import { canRoleAccessModule } from '@/lib/church-utils';
 import { ChurchTraditionProvider, useChurchTradition } from '@/components/ChurchTraditionContext';
 import { ChurchTradition } from '@/lib/tradition';
+import { AlphaChurchBrandIcon } from '@/components/AlphaChurchBrandIcon';
 
 const MENU_GROUPS = [
   {
@@ -277,9 +278,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             sidebarCollapsed ? 'justify-center px-2' : 'px-3'
           }`}
         >
-          <div className="flex-shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center text-amber-300 font-black text-lg shadow-[0_4px_16px_rgba(34,197,94,0.38)] ring-1 ring-emerald-300/35">
-            ✝
-          </div>
+          <AlphaChurchBrandIcon size={36} tradition={tradition} showGlow={false} />
 
           {!sidebarCollapsed && (
             <div className="ml-2.5 flex-1 min-w-0">
