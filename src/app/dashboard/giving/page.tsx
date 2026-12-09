@@ -598,7 +598,10 @@ export default function UltraGivingPage() {
                   onClick={() => setFilterService(active ? '' : svc.id)}
                   className="cursor-pointer"
                 >
-                  <div className={`bg-gradient-to-r ${svc.gradient} px-4 py-3 text-white`}>
+                  <div
+                    style={{ background: svc.hexGradient }}
+                    className={`bg-gradient-to-r ${svc.gradient} px-4 py-3 text-white`}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="px-2 py-0.5 rounded-full bg-white/20 text-[9px] font-black uppercase">
                         {svc.tradition === 'sunday' ? '⛪ Sunday' : '🕯️ Sabbath'}
@@ -696,13 +699,19 @@ export default function UltraGivingPage() {
                 return (
                   <span
                     key={d.key}
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-black border ${
+                    className={`px-2 py-1 rounded-full text-[10px] font-mono font-black border inline-flex items-center gap-1.5 ${
                       qty > 0
-                        ? 'bg-white border-emerald-300 text-emerald-800 shadow-2xs'
-                        : 'bg-white/60 border-slate-200 text-slate-400'
+                        ? 'bg-white border-emerald-300 text-emerald-900 shadow-sm'
+                        : 'bg-white/90 border-slate-200 text-slate-600'
                     }`}
                   >
-                    {d.short}/= × {qty}
+                    <span
+                      style={{ background: d.hexGradient }}
+                      className="px-1.5 py-0.5 rounded-md text-white text-[9px] font-black"
+                    >
+                      {d.short}
+                    </span>
+                    <span>× {qty}</span>
                   </span>
                 );
               }
@@ -1060,7 +1069,7 @@ export default function UltraGivingPage() {
                     onClick={() => switchModalTradition(opt.id)}
                     className={`py-2 rounded-xl border text-xs font-black transition ${
                       form.worship_tradition === opt.id
-                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900 shadow-xs'
+                        ? 'border-emerald-500 bg-emerald-50 text-emerald-900 shadow-sm'
                         : 'border-slate-200 bg-slate-50 text-slate-600'
                     }`}
                   >
@@ -1084,7 +1093,7 @@ export default function UltraGivingPage() {
                         onClick={() => setForm({ ...form, service_name: sc.id })}
                         className={`p-2.5 rounded-xl border text-left transition ${
                           selected
-                            ? 'border-blue-600 bg-blue-50/90 ring-1 ring-blue-500/25 shadow-xs'
+                            ? 'border-blue-600 bg-blue-50/90 ring-1 ring-blue-500/25 shadow-sm'
                             : 'border-slate-200 bg-slate-50/70 hover:bg-white'
                         }`}
                       >
@@ -1095,83 +1104,13 @@ export default function UltraGivingPage() {
                   })}
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div>
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
-                    Donor / Member / Desk
-                  </label>
-                  <input
-                    value={form.donor_name}
-                    onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
-                    Donor Phone / Usher
-                  </label>
-                  <input
-                    value={form.donor_phone}
-                    onChange={(e) => setForm({ ...form, donor_phone: e.target.value })}
-                    placeholder="0712... or Deacon Name"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {members.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {members.slice(0, 4).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          member_id: String(m.id),
-                          donor_name: `${m.first_name} ${m.last_name}`,
-                          donor_phone: m.phone || '',
-                        })
-                      }
-                      className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-emerald-50 text-[10px] font-bold text-slate-700"
-                    >
-                      + {m.first_name} {m.last_name}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
 
-            {/* 2. Envelope / Vote Category */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
-              <label className="block text-[10px] font-black text-slate-500 uppercase mb-2">
-                Envelope / Vote Category
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {GIVING_CATEGORIES.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setForm({ ...form, giving_type: c.id })}
-                    className={`p-2 rounded-xl border text-left transition ${
-                      form.giving_type === c.id
-                        ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500/20'
-                        : 'border-slate-200 bg-slate-50/70'
-                    }`}
-                  >
-                    <p className="text-[11px] font-black text-slate-900">{c.label}</p>
-                    <p className="text-[9px] text-slate-400 truncate">{c.hint}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Payment Method + Cash Denomination Units Counter */}
+            {/* 2. Payment Channel + Cash Denomination Units Counter (Promoted near top!) */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
               <div>
                 <label className="block text-[10px] font-black text-slate-500 uppercase mb-1.5">
-                  Payment Channel (Select Cash Units to count 1000 / 500 / 200 / 100 / 50 notes)
+                  Payment Channel (Select Cash Units for 1000 / 500 / 200 / 100 / 50 Shs Notes &amp; Coins)
                 </label>
                 <div className="grid grid-cols-5 gap-1.5">
                   {PAYMENT_RAILS.map((r) => {
@@ -1257,6 +1196,79 @@ export default function UltraGivingPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs"
                 />
               </div>
+            </div>
+
+            {/* 3. Envelope / Vote Category */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+              <label className="block text-[10px] font-black text-slate-500 uppercase mb-2">
+                Envelope / Vote Category
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {GIVING_CATEGORIES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setForm({ ...form, giving_type: c.id })}
+                    className={`p-2 rounded-xl border text-left transition ${
+                      form.giving_type === c.id
+                        ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500/20'
+                        : 'border-slate-200 bg-slate-50/70'
+                    }`}
+                  >
+                    <p className="text-[11px] font-black text-slate-900">{c.label}</p>
+                    <p className="text-[9px] text-slate-400 truncate">{c.hint}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Donor / Member Details */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                    Donor / Member / Desk
+                  </label>
+                  <input
+                    value={form.donor_name}
+                    onChange={(e) => setForm({ ...form, donor_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-1">
+                    Donor Phone / Usher
+                  </label>
+                  <input
+                    value={form.donor_phone}
+                    onChange={(e) => setForm({ ...form, donor_phone: e.target.value })}
+                    placeholder="0712... or Deacon Name"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {members.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {members.slice(0, 4).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          member_id: String(m.id),
+                          donor_name: `${m.first_name} ${m.last_name}`,
+                          donor_phone: m.phone || '',
+                        })
+                      }
+                      className="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-emerald-50 text-[10px] font-bold text-slate-700"
+                    >
+                      + {m.first_name} {m.last_name}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

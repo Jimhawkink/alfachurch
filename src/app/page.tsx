@@ -5,29 +5,28 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import {
-  Lock, User, Eye, EyeOff, ArrowRight, ShieldCheck, Smartphone, Sparkles,
-  Sun, Calendar, CheckCircle2, Clock, Fingerprint, Layers, BarChart3, HeartHandshake,
+  Lock, User, Eye, EyeOff, ArrowRight, ShieldCheck, Smartphone,
+  Calendar, CheckCircle2, Fingerprint, Layers, Check, Cloud,
+  AlertCircle, Loader2, Sun, Sparkles, X, Shield,
 } from 'lucide-react';
 import { ChurchTradition, TRADITION_META } from '@/lib/tradition';
 import { getActiveTradition, setActiveTradition } from '@/lib/client-api';
+import { AlphaChurchBrandIcon, AlphaChurchSecureMark } from '@/components/AlphaChurchBrandIcon';
+import { ChurchBottomTaskbar } from '@/components/ChurchBottomTaskbar';
 
-function PearlSanctuaryCrest({ tradition }: { tradition: ChurchTradition }) {
-  const isSabbath = tradition === 'sabbath';
-  return (
-    <div
-      className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-xl shadow-[0_10px_28px_rgba(16,185,129,0.28)] border border-white/80 shrink-0"
-      style={{
-        background: isSabbath
-          ? 'linear-gradient(135deg, #059669 0%, #0d9488 55%, #071b45 100%)'
-          : tradition === 'sunday'
-            ? 'linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #071b45 100%)'
-            : 'linear-gradient(135deg, #059669 0%, #2563eb 55%, #7c3aed 100%)',
-      }}
-    >
-      ✝
-    </div>
-  );
-}
+const HERO_BULLETS = [
+  'Sabbath & Sunday Worship Calendars',
+  'Safaricom M-Pesa Paybill & Cash Units',
+  'Biometric Kiosk & Attendance',
+  'Clergy KRA Payroll & Treasury P&L',
+];
+
+const CAPABILITY_BADGES = [
+  { label: 'Sabbath & Sunday Switch', icon: Calendar },
+  { label: 'M-Pesa Paybill & Tills', icon: Smartphone },
+  { label: 'Biometric Check-In', icon: Fingerprint },
+  { label: 'Cloud Backup', icon: Cloud },
+];
 
 function getNextServiceDayInfo(tradition: ChurchTradition) {
   const now = new Date();
@@ -36,11 +35,14 @@ function getNextServiceDayInfo(tradition: ChurchTradition) {
   const diff = (targetDay - day + 7) % 7;
   const nextDate = new Date(now);
   nextDate.setDate(now.getDate() + diff);
-  const isToday = diff === 0;
   return {
-    isToday,
+    isToday: diff === 0,
     daysUntil: diff,
-    formattedDate: nextDate.toLocaleDateString('en-KE', { weekday: 'long', month: 'short', day: 'numeric' }),
+    formattedDate: nextDate.toLocaleDateString('en-KE', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    }),
   };
 }
 
@@ -52,22 +54,15 @@ export default function ChurchLoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [clock, setClock] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
+
+  // Subtle interactive 5-tap SuperAdmin Sanctuary Info modal on emblem (matches Energy showcase touch)
+  const [, setLogoTaps] = useState(0);
+  const [showSanctuaryInfo, setShowSanctuaryInfo] = useState(false);
 
   useEffect(() => {
     setTraditionState(getActiveTradition());
-    const updateClock = () => {
-      setClock(
-        new Date().toLocaleTimeString('en-KE', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        })
-      );
-    };
-    updateClock();
-    const id = setInterval(updateClock, 1000);
-    return () => clearInterval(id);
   }, []);
 
   const chooseTradition = (next: ChurchTradition) => {
@@ -78,10 +73,21 @@ export default function ChurchLoginPage() {
   const meta = TRADITION_META[tradition] || TRADITION_META.sabbath;
   const nextWorship = useMemo(() => getNextServiceDayInfo(tradition), [tradition]);
 
+  const handleEmblemClick = () => {
+    setLogoTaps((prev) => {
+      if (prev + 1 >= 5) {
+        setShowSanctuaryInfo(true);
+        return 0;
+      }
+      return prev + 1;
+    });
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!username.trim() || !password.trim()) {
-      toast.error('Enter username and password');
+      setFormError('Please enter your username and password or PIN.');
       return;
     }
     setActiveTradition(tradition);
@@ -100,269 +106,402 @@ export default function ChurchLoginPage() {
         json = {};
       }
       if (!res.ok) {
-        toast.error(json.error || `Server error (${res.status}). Check Vercel env vars & Supabase _Church SQL.`);
+        const msg =
+          json.error || `Server error (${res.status}). Check Vercel env vars & Supabase _Church SQL.`;
+        setFormError(msg);
+        toast.error(msg);
         return;
       }
       localStorage.setItem('church_user', JSON.stringify(json.user));
       toast.success(`Welcome to ${meta.label}, ${json.user.full_name}`);
       router.push('/dashboard');
     } catch {
-      toast.error('Network error while signing in');
+      const msg = 'Unable to connect to server. Please try again.';
+      setFormError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div
-      className="min-h-screen relative overflow-hidden flex flex-col justify-between p-4 sm:p-7 text-slate-800"
-      style={{
-        background: 'linear-gradient(155deg, #eaf3ff 0%, #f5f9ff 42%, #ffffff 74%, #ecfdf5 100%)',
-        fontFamily: "'Outfit', 'Inter', system-ui, -apple-system, sans-serif",
-      }}
-    >
-      {/* Subtle Light Pearl-Aurora Mesh Accents */}
-      <div
-        className="absolute inset-0 opacity-[0.35] pointer-events-none"
-        style={{
-          backgroundImage: 'radial-gradient(circle, #cbd5e1 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }}
-      />
-      <div className="absolute -top-36 -left-32 w-[460px] h-[460px] rounded-full bg-blue-300/25 blur-3xl pointer-events-none" />
-      <div className="absolute top-1/4 -right-36 w-[440px] h-[440px] rounded-full bg-emerald-300/25 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 left-1/3 w-[380px] h-[380px] rounded-full bg-amber-200/30 blur-3xl pointer-events-none" />
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col justify-between bg-[#071426] text-white relative">
+      {/* Main Full-Viewport Sanctuary Showcase & Sign-In Workspace */}
+      <main className="relative flex-1 flex items-center overflow-hidden">
+        {/* Background Illuminated Sanctuary Artwork on Center-Right + Seamless Dark Gradient Blend */}
+        <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+          <img
+            src="/sanctuary-hero-bg.jpg"
+            alt="AlphaChurch Illuminated Sanctuary"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = 'none';
+            }}
+            className="hidden md:block absolute right-[6%] lg:right-[12%] top-0 h-full w-[68%] object-cover object-center opacity-90"
+          />
+          {/* Smooth Obsidian Dark Gradient Scrim */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #071426 0%, #071426 28%, rgba(7,20,38,0.68) 46%, rgba(7,20,38,0.18) 68%, rgba(7,20,38,0.88) 92%, #071426 100%)',
+            }}
+          />
 
-      {/* Top Floating Pearl Navbar */}
-      <header className="relative z-10 max-w-6xl w-full mx-auto bg-white/90 backdrop-blur-xl rounded-[22px] border border-white shadow-[0_10px_34px_rgba(15,40,90,0.08)] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <PearlSanctuaryCrest tradition={tradition} />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                Intelligent Sanctuary Suite
-              </span>
-              <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-bold text-slate-500">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Cloud Ready
-              </span>
-            </div>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-0.5">
-              ALPHA GRACE SANCTUARY
-            </h1>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#f3f7fd] border border-slate-200/90 text-xs font-mono font-bold text-slate-700">
-            <Clock className="w-3.5 h-3.5 text-blue-600" />
-            {clock || '--:--:--'} EAT
-          </span>
-          <Link
-            href="/portal/login"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm transition"
+          {/* Signature Emerald & Amber Gold Curved Foreground Ribbon Swoosh */}
+          <svg
+            viewBox="0 0 1440 820"
+            preserveAspectRatio="xMidYMid slice"
+            className="hidden lg:block absolute inset-0 w-full h-full"
           >
-            <Smartphone className="w-3.5 h-3.5 text-emerald-300" /> Member Portal
-          </Link>
+            <defs>
+              <linearGradient id="churchEmeraldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="55%" stopColor="#059669" />
+                <stop offset="100%" stopColor="#22c55e" />
+              </linearGradient>
+              <linearGradient id="churchGoldSwoosh" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#fbbf24" />
+                <stop offset="100%" stopColor="#d97706" />
+              </linearGradient>
+              <path id="churchRibbonCurvePath" d="M 415 565 Q 690 735 1030 615" />
+            </defs>
+
+            {/* Outer Amber Gold Ring Arc */}
+            <path
+              d="M 555 -30 C 375 215, 360 545, 585 730 C 785 885, 1110 790, 1230 560"
+              fill="none"
+              stroke="url(#churchGoldSwoosh)"
+              strokeWidth="22"
+              strokeLinecap="round"
+              opacity="0.92"
+            />
+            {/* Inner Bold Emerald Ribbon Arc */}
+            <path
+              d="M 595 -40 C 390 225, 395 570, 645 710 C 865 835, 1165 710, 1240 430"
+              fill="none"
+              stroke="url(#churchEmeraldSwoosh)"
+              strokeWidth="36"
+              strokeLinecap="round"
+              opacity="0.96"
+            />
+            {/* Highlight Specular Edge */}
+            <path
+              d="M 595 -40 C 390 225, 395 570, 645 710 C 865 835, 1165 710, 1240 430"
+              fill="none"
+              stroke="rgba(255,255,255,0.28)"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <text
+              fill="#ffffff"
+              fontSize="20"
+              fontWeight="800"
+              letterSpacing="0.5"
+              fontFamily="Outfit, Inter, Segoe UI, sans-serif"
+            >
+              <textPath href="#churchRibbonCurvePath" startOffset="12%">
+                Shepherd in Truth &amp; Grow with AlphaChurch
+              </textPath>
+            </text>
+          </svg>
         </div>
-      </header>
 
-      {/* Main Split Workspace */}
-      <main className="relative z-10 max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-7 items-center my-6 sm:my-8">
-        {/* Left: Light Intelligent System & Sabbath/Sunday Sanctuary Preview */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-blue-200/80 shadow-sm text-blue-700 text-xs font-extrabold">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              Dual-Congregation Intelligence · Sabbath Church &amp; Sunday Church
-            </div>
-            <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-[1.08]">
-              Shepherd Every Service with{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-blue-600 to-indigo-600">
-                Precision &amp; Grace
-              </span>
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base max-w-xl leading-relaxed">
-              Dedicated support for <strong className="text-emerald-700">Sabbath Services</strong> (Sabbath School, Divine Service, AY &amp; Friday Vespers)
-              and <strong className="text-blue-700">Sunday Worship</strong> — with isolated data partitioning, biometric kiosk check-in, M-Pesa stewardship, and payroll.
-            </p>
-          </div>
-
-          {/* Live Next Worship Calendar Intelligence Card */}
-          <div className="bg-white/90 backdrop-blur-xl rounded-[24px] border border-white shadow-[0_12px_36px_rgba(20,50,120,0.07)] p-4 sm:p-5 space-y-3.5 max-w-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-black text-slate-900">Active Sanctuary Schedule Preview</p>
-                  <p className="text-[11px] text-slate-500 font-medium">{meta.scheduleSummary}</p>
-                </div>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-[10px] font-black border ${
-                  nextWorship.isToday
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                    : 'bg-blue-50 text-blue-700 border-blue-200'
-                }`}
+        {/* Content Container: Hero Showcase Left + Crisp White Sign-In Card Right */}
+        <div className="relative z-20 max-w-7xl w-full mx-auto px-5 sm:px-8 lg:px-10 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          {/* LEFT SHOWCASE COLUMN */}
+          <div className="lg:col-span-6 space-y-5 animate-fade-slide-left">
+            {/* Brand Header Lockup */}
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={handleEmblemClick}
+                className="group relative rounded-[18px] transition-transform duration-200 hover:scale-[1.04] active:scale-95 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                title="AlphaChurch Ultra Sanctuary Suite"
               >
-                {nextWorship.isToday ? 'Today is Worship Day' : `${nextWorship.daysUntil}d to ${nextWorship.formattedDate}`}
-              </span>
+                <AlphaChurchBrandIcon size={62} tradition={tradition} showGlow />
+              </button>
+              <div>
+                <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white leading-none">
+                  Alpha<span className="text-emerald-400">Church</span>
+                </h1>
+                <p className="text-[11px] sm:text-xs font-extrabold tracking-[0.18em] text-slate-300 uppercase mt-1.5">
+                  INTELLIGENT SANCTUARY SYSTEM
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {[
-                { icon: Fingerprint, title: 'Biometric Kiosk', desc: 'WebAuthn & ZKTeco auto-sync', tone: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
-                { icon: BarChart3, title: 'Ultra Finance & P&L', desc: 'Tithes, M-Pesa & KRA Payroll', tone: 'text-blue-600 bg-blue-50 border-blue-100' },
-                { icon: HeartHandshake, title: 'Sabbath & Sunday', desc: 'Isolated Calendar & Roster', tone: 'text-indigo-600 bg-indigo-50 border-indigo-100' },
-              ].map((feat) => {
-                const FIcon = feat.icon;
+            {/* Bold Main Headline */}
+            <div className="space-y-3 max-w-md">
+              <h2 className="text-2xl sm:text-3xl lg:text-[34px] font-black tracking-tight text-white leading-[1.15]">
+                Everything You Need
+                <br />
+                to Shepherd Your Church.
+              </h2>
+
+              <ul className="space-y-2 pt-1">
+                {HERO_BULLETS.map((bullet) => (
+                  <li key={bullet} className="flex items-center gap-2.5 text-sm sm:text-base font-bold text-slate-100">
+                    <span className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-400 flex items-center justify-center shrink-0">
+                      <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                    </span>
+                    <span>{bullet}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Script Glow Tagline */}
+            <p
+              className="text-2xl sm:text-3xl italic font-semibold text-emerald-400 tracking-wide drop-shadow-[0_0_16px_rgba(16,185,129,0.45)]"
+              style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            >
+              Smart Sanctuary...
+              <span className="block pl-6 text-emerald-300">Spirit-Led Tomorrow!</span>
+            </p>
+
+            {/* 4 Premium Pill Badges */}
+            <div className="flex flex-wrap gap-2.5 max-w-md pt-1">
+              {CAPABILITY_BADGES.map((cap) => {
+                const Icon = cap.icon;
                 return (
-                  <div key={feat.title} className="p-3 rounded-2xl bg-[#f8fbff] border border-slate-200/75">
-                    <div className={`w-7 h-7 rounded-lg border flex items-center justify-center mb-1.5 ${feat.tone}`}>
-                      <FIcon className="w-3.5 h-3.5" />
-                    </div>
-                    <p className="text-[11px] font-black text-slate-800">{feat.title}</p>
-                    <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">{feat.desc}</p>
-                  </div>
+                  <span
+                    key={cap.label}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#0b1b33]/85 backdrop-blur-md border border-white/15 text-xs font-bold text-slate-100 shadow-sm hover:border-emerald-400/50 transition-colors"
+                  >
+                    <Icon className="w-3.5 h-3.5 text-emerald-400" />
+                    {cap.label}
+                  </span>
                 );
               })}
             </div>
           </div>
-        </div>
 
-        {/* Right: Light Crystal Frosted Sign-In Card */}
-        <div className="lg:col-span-5">
-          <div className="bg-white/95 backdrop-blur-2xl rounded-[30px] shadow-[0_24px_70px_rgba(15,40,90,0.12)] border border-white p-6 sm:p-8 space-y-5">
-            {/* Sanctuary Header inside card */}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shadow-md"
-                  style={{ background: meta.gradient }}
+          {/* RIGHT CRISP FLOATING WHITE SIGN-IN CARD */}
+          <div className="lg:col-span-6 flex justify-center lg:justify-end">
+            <div className="w-full max-w-[408px] bg-white rounded-[24px] shadow-[0_28px_75px_rgba(0,0,0,0.55)] border border-white p-6 sm:p-7 text-slate-900 space-y-3.5 animate-fade-slide-up">
+              {/* Secure Access Mini Header */}
+              <div className="flex items-center justify-between gap-2 pb-0.5">
+                <div className="flex items-center gap-3">
+                  <AlphaChurchSecureMark size={40} />
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                      SECURE ACCESS
+                    </p>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Sign in to your AlphaChurch account
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[9.5px] font-black border shrink-0 ${
+                    nextWorship.isToday
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
                 >
-                  <ShieldCheck className="w-6 h-6 text-amber-300" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">Clergy &amp; Admin Sign In</h3>
-                  <p className="text-xs text-slate-500 font-medium">Select church mode &amp; authenticate</p>
-                </div>
+                  {nextWorship.isToday ? 'Worship Today' : `${nextWorship.daysUntil}d · ${nextWorship.formattedDate}`}
+                </span>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-                v2.0 Ultra
-              </span>
-            </div>
 
-            {/* Interactive Sabbath vs Sunday Entry Selector */}
-            <div className="bg-[#f4f8ff] p-2 rounded-2xl border border-slate-200/80 space-y-1.5">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-1 block">
-                Enter Workspace As
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
+              {/* Welcome Heading */}
+              <div>
+                <h3 className="text-2xl font-black tracking-tight text-slate-900">Welcome back</h3>
+                <p className="text-xs text-slate-500 font-medium mt-0.5">
+                  Sign in to continue to <strong className="text-slate-800">{meta.label}</strong>
+                </p>
+              </div>
+
+              {/* Compact Sabbath vs Sunday Mode Selector Pill */}
+              <div className="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
                 {([
-                  { id: 'sabbath', label: '🕯️ Sabbath', sub: 'Saturday', activeCls: 'bg-emerald-600 text-white shadow-md' },
-                  { id: 'sunday', label: '⛪ Sunday', sub: 'Lord Day', activeCls: 'bg-blue-600 text-white shadow-md' },
-                  { id: 'all', label: '🌐 Combined', sub: 'Both', activeCls: 'bg-indigo-600 text-white shadow-md' },
-                ] as const).map((opt) => {
-                  const Icon = opt.id === 'sabbath' ? Sparkles : opt.id === 'sunday' ? Sun : Layers;
-                  const active = tradition === opt.id;
+                  { id: 'sabbath', label: 'Sabbath', sub: 'Saturday', Icon: Sparkles, activeCls: 'bg-emerald-600 text-white shadow-sm' },
+                  { id: 'sunday', label: 'Sunday', sub: "Lord's Day", Icon: Sun, activeCls: 'bg-blue-600 text-white shadow-sm' },
+                  { id: 'all', label: 'Combined', sub: 'Both', Icon: Layers, activeCls: 'bg-[#0d2240] text-white shadow-sm' },
+                ] as const).map(({ id, label, Icon, activeCls }) => {
+                  const active = tradition === id;
                   return (
                     <button
-                      key={opt.id}
+                      key={id}
                       type="button"
-                      onClick={() => chooseTradition(opt.id)}
-                      className={`p-2 rounded-xl text-left transition-all border ${
-                        active
-                          ? `${opt.activeCls} border-transparent`
-                          : 'bg-white border-slate-200/90 text-slate-700 hover:border-blue-300'
+                      onClick={() => chooseTradition(id)}
+                      className={`py-1.5 px-2 rounded-lg text-[11px] font-black transition-all flex items-center justify-center gap-1 ${
+                        active ? activeCls : 'text-slate-600 hover:bg-white hover:text-slate-900'
                       }`}
                     >
-                      <div className="flex items-center gap-1 text-[11px] font-black">
-                        <Icon className="w-3 h-3" />
-                        <span>{opt.label.replace(/^.+\s/, '')}</span>
-                      </div>
-                      <span className={`text-[9px] font-semibold block ${active ? 'text-white/80' : 'text-slate-400'}`}>
-                        {opt.sub}
-                      </span>
+                      <Icon className="w-3 h-3 shrink-0" />
+                      <span>{label}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. pastor, treasurer, secretary"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-[#f8fbff] text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                    autoComplete="username"
-                  />
+              {/* Inline Error Banner */}
+              {formError && (
+                <div className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
                 </div>
-              </div>
+              )}
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[11px] font-black uppercase tracking-wider text-slate-500">Password</label>
-                  {capsLock && (
-                    <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                      Caps Lock ON
-                    </span>
-                  )}
+              {/* Credentials Form */}
+              <form onSubmit={handleLogin} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-500" />
+                    Username
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => {
+                        setFormError(null);
+                        setUsername(e.target.value);
+                      }}
+                      placeholder="Enter your username (e.g. pastor)"
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/70 focus:border-emerald-500 transition"
+                      autoComplete="username"
+                      required
+                    />
+                  </div>
                 </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPw ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    onKeyUp={(e) => setCapsLock(e.getModifierState('CapsLock'))}
-                    placeholder="Enter sanctuary password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-[#f8fbff] text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
-                    autoComplete="current-password"
-                  />
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      Password or PIN
+                    </label>
+                    {capsLock && (
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                        Caps Lock ON
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPw ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => {
+                        setFormError(null);
+                        setPassword(e.target.value);
+                      }}
+                      onKeyUp={(e) => setCapsLock(e.getModifierState('CapsLock'))}
+                      placeholder="Enter your password or PIN"
+                      className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/70 focus:border-emerald-500 transition"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw(!showPw)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition-colors"
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                    >
+                      {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <Link
+                    href="/portal/login"
+                    className="text-slate-600 hover:text-emerald-700 font-bold inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-emerald-600" /> Member Portal →
+                  </Link>
                   <button
                     type="button"
-                    onClick={() => setShowPw(!showPw)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                    aria-label={showPw ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowForgotHelp((v) => !v)}
+                    className="text-blue-700 hover:text-blue-900 font-bold"
                   >
-                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    Forgot password?
                   </button>
                 </div>
+
+                {showForgotHelp && (
+                  <div className="p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-blue-800 font-medium">
+                    Contact your Senior Pastor or Super Admin (+254 720 316 175) to reset your sanctuary credentials.
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 rounded-xl bg-[#0d2240] hover:bg-gradient-to-r hover:from-[#0d2240] hover:to-emerald-700 text-white font-black text-sm shadow-lg shadow-slate-900/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Signing In...
+                    </>
+                  ) : (
+                    <>
+                      <ArrowRight className="w-4 h-4" />
+                      Sign In to {meta.shortLabel}
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* Security Note & Card Footer */}
+              <div className="space-y-2.5 pt-1">
+                <p className="text-center text-[11px] text-slate-500 font-medium flex items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Your sanctuary data is protected and secure
+                </p>
+                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10.5px] text-slate-400 font-semibold">
+                  <span>© 2026 AlphaChurch Ultra</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span className="text-emerald-700 font-bold">Online</span>
+                    <span>|</span>
+                    <span>Cloud Ready</span>
+                  </span>
+                </div>
               </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-3 rounded-2xl text-white font-black text-sm shadow-[0_10px_28px_rgba(37,99,235,0.28)] hover:opacity-95 active:scale-[0.99] transition flex items-center justify-center gap-2 disabled:opacity-60"
-                style={{ background: meta.gradient }}
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                {loading ? 'Authenticating...' : `Enter ${meta.label}`}
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Congregation Member / Leader?</span>
-              <Link href="/portal/login" className="text-blue-600 font-extrabold hover:underline">
-                Member Portal →
-              </Link>
             </div>
           </div>
         </div>
       </main>
 
-      <footer className="relative z-10 max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between text-xs text-slate-500 font-medium gap-2">
-        <span>AlphaChurch Ultra Suite · Hawkinsoft Solutions</span>
-        <span>HMAC-SHA256 Session Security · Sabbath &amp; Sunday Ready</span>
-      </footer>
+      {/* Flush Obsidian Bottom Status Taskbar */}
+      <ChurchBottomTaskbar />
+
+      {/* Secret 5-Tap Sanctuary Diagnostic Quick-Info Modal */}
+      {showSanctuaryInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-[22px] p-5 w-full max-w-sm shadow-2xl border border-white text-slate-900 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-emerald-700">
+                <Shield className="w-5 h-5" />
+                <h3 className="font-black text-sm">Sanctuary Auth Telemetry</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSanctuaryInfo(false)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 font-medium text-slate-600">
+              <p>Active Tradition: <strong className="text-slate-900">{meta.label}</strong></p>
+              <p>Schedule: <strong className="text-slate-900">{meta.scheduleSummary}</strong></p>
+              <p>Auth Layer: <strong className="text-emerald-700">HMAC-SHA256 HttpOnly Cookie + CSRF</strong></p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSanctuaryInfo(false)}
+              className="w-full py-2 rounded-xl bg-[#0d2240] text-white text-xs font-black"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

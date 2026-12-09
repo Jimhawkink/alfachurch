@@ -43,7 +43,7 @@ export function CashUnitCounterGrid({
               </span>
             </h4>
             <p className="text-[10px] text-slate-500 font-medium">
-              Enter units for 1000, 500, 200, 100, 50 notes &amp; coins — total updates live
+              Enter units for 1000, 500, 200, 100 &amp; 50 Shs notes + coins — total updates live
             </p>
           </div>
         </div>
@@ -56,7 +56,7 @@ export function CashUnitCounterGrid({
         </button>
       </div>
 
-      {/* Banknotes Grid (1000, 500, 200, 100, 50) */}
+      {/* Banknotes Grid (1000, 500, 200, 100, 50 Shs + Live Banknote Summary Card) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
         {notes.map((d) => {
           const count = Math.max(0, Math.floor(Number(units[d.key] || 0)));
@@ -64,17 +64,18 @@ export function CashUnitCounterGrid({
           return (
             <div
               key={d.key}
-              className={`rounded-2xl border p-3 transition shadow-xs ${
+              className={`rounded-2xl border p-3 transition shadow-sm ${
                 count > 0
                   ? 'border-emerald-400 bg-white ring-2 ring-emerald-500/15'
-                  : 'border-slate-200/90 bg-white/90'
+                  : 'border-slate-200/90 bg-white/95'
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span
-                  className={`px-2.5 py-0.5 rounded-lg bg-gradient-to-r ${d.tint} text-white font-mono text-[11px] font-black shadow-xs`}
+                  style={{ background: d.hexGradient }}
+                  className="px-2.5 py-0.5 rounded-lg text-white font-mono text-[11px] font-black shadow-sm"
                 >
-                  KES {d.short}
+                  {d.short}
                 </span>
                 <span className="text-[11px] font-mono font-black text-emerald-700">
                   {subtotal > 0 ? fmtKES(subtotal) : 'KES 0'}
@@ -139,6 +140,25 @@ export function CashUnitCounterGrid({
             </div>
           );
         })}
+
+        {/* Symmetrical 6th Grid Card: Total Counted Basket Summary */}
+        <div
+          style={{ background: 'linear-gradient(135deg, #0f172a 0%, #064e3b 100%)' }}
+          className="rounded-2xl p-3 text-white flex flex-col justify-between shadow-sm"
+        >
+          <div>
+            <span className="text-[9px] font-black uppercase tracking-wider text-emerald-300 block">
+              Total Basket Tally
+            </span>
+            <p className="text-lg font-mono font-black text-amber-300 mt-1">
+              {fmtKES(summary.totalAmount)}
+            </p>
+          </div>
+          <div className="text-[10px] text-slate-200 pt-2 border-t border-white/15 flex items-center justify-between">
+            <span>{summary.noteCount} notes · {summary.coinCount} coins</span>
+            <span className="font-mono font-black text-white">{summary.totalUnits} pcs</span>
+          </div>
+        </div>
       </div>
 
       {/* Coins Strip (40, 20, 10, 5, 1) */}
